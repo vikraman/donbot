@@ -37,14 +37,14 @@ describe('Enhance', () => {
   const photos = (n: number) => new Map(Array.from({ length: n }, (_x, i) => [`a${i}`, { url: `https://cdn.example/${i}.jpg`, contentType: 'image/jpeg', name: `${i}.jpg` }]))
 
   // raw message from alice
-  const say = async (text: string, { count = 1, replyTo }: { count?: number, replyTo?: Record<string, unknown> } = {}) => {
+  const say = async (text: string, { count = 1, replyTo, bare = false }: { count?: number, replyTo?: Record<string, unknown>, bare?: boolean } = {}) => {
     const raw = {
       id: 'msg-1', guildId: 'g1', author: { id: 'alice' }, attachments: photos(count),
       ...replyTo ? { reference: { messageId: 'orig' } } : {},
       channel: { messages: { fetch: async () => replyTo } }
     }
     const user = withMessage(brainUser(state.robot, 'alice', 'alice'), raw)
-    await state.robot.adapter.say(user, `@${state.robot.name} ${text}`, 'room')
+    await state.robot.adapter.say(user, bare ? text : `@${state.robot.name} ${text}`, 'room')
   }
 
   it('replies with the enhanced photos and a terse line each', async () => {
@@ -58,10 +58,29 @@ describe('Enhance', () => {
     assert.deepStrictEqual(opts, [{ enhance: { ...PRESETS.strong, color: 1, crop: 'off', clean: 'high' } }])
   })
 
-  it('works on the message it replies to', async () => {
-    await say('enhance off straighten', { count: 0, replyTo: { attachments: photos(1) } })
+  it('works on the message it replies to, replying to the photos', async () => {
+    await say('enhance off straighten', { count: 0, replyTo: { id: 'orig', attachments: photos(1) } })
     assert.strictEqual(replies.length, 1)
+    assert.strictEqual(replies[0]!.replyTo, 'orig')
     assert.deepStrictEqual(opts, [{ enhance: { ...PRESETS.off, crop: 'straighten' } }])
+  })
+
+  it('finds the tag anywhere in the message', async () => {
+    await say(`here's the board @${state.robot.name} enhance strong`, { bare: true })
+    await say(`@${state.robot.name} enhance`, { bare: true, count: 0, replyTo: { id: 'orig', attachments: photos(1) } })
+    await say(`nice one\n@${state.robot.name}: enhance nocrop\nthanks!`, { bare: true })
+    assert.deepStrictEqual(replies.map(r => r.replyTo), ['msg-1', 'orig', 'msg-1'])
+    assert.deepStrictEqual(opts, [{ enhance: PRESETS.strong }, { enhance: PRESETS.mild }, { enhance: { ...PRESETS.mild, crop: 'off' } }])
+  })
+
+  it('ignores untagged or partial mentions', async () => {
+    for (const text of ['enhance', `ask ${state.robot.name} enhance`, `me@${state.robot.name} enhance`, `@${state.robot.name} enhanced it`]) await say(text, { bare: true })
+    assert.deepStrictEqual(replies, [])
+  })
+
+  it('enhances up to ten photos', async () => {
+    await say('enhance', { count: 12 })
+    assert.strictEqual(replies[0]!.files.length, 10)
   })
 
   it('explains itself without photos, on bad settings, and on help', async () => {

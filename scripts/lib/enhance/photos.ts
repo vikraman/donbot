@@ -56,8 +56,8 @@ export const configurePhotos = (o: { prepare?: Prepare }) => {
 }
 
 // parallel downloads, serial processing
-export const processPhotos = async (msg: WithAttachments, maxBytes: number, enhance: EnhanceOptions, { cache = false } = {}): Promise<Processed[]> => {
-  const photos = imagesOf(msg).slice(0, MAX_PHOTOS)
+export const processPhotos = async (msg: WithAttachments, maxBytes: number, enhance: EnhanceOptions, { cache = false, limit = MAX_PHOTOS } = {}): Promise<Processed[]> => {
+  const photos = imagesOf(msg).slice(0, limit)
   // cdn paths, not query
   const key = JSON.stringify([photos.map(p => p.url.split('?')[0]), maxBytes, enhance])
   const hit = cache ? recent.get(key) : undefined
