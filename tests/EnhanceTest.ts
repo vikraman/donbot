@@ -65,6 +65,13 @@ describe('Enhance', () => {
     assert.deepStrictEqual(opts, [{ enhance: { ...PRESETS.off, crop: 'straighten' } }])
   })
 
+  it('takes paper and photo settings on its own, without social', async () => {
+    await say('enhance paper')
+    await say('enhance photo, straighten')
+    assert.deepStrictEqual(opts, [{ enhance: { ...PRESETS.mild, board: 'paper', brightness: 1 } }, { enhance: { ...PRESETS.mild, board: 'photo', photo: 'fix', crop: 'straighten' } }])
+    assert.strictEqual(replies.length, 2)
+  })
+
   it('finds the tag anywhere in the message', async () => {
     await say(`here's the board @${state.robot.name} enhance strong`, { bare: true })
     await say(`@${state.robot.name} enhance`, { bare: true, count: 0, replyTo: { id: 'orig', attachments: photos(1) } })
@@ -90,7 +97,7 @@ describe('Enhance', () => {
     await say('enhance sparkly')
     assert.match(sent.at(-1)!, /I don't know "sparkly"\. Settings: mild\|strong\|off/)
     await say('enhance help', { count: 0 })
-    assert.match(sent.at(-1)!, /`mild`: brightness 50, contrast 0, color 100, clean normal, crop straighten/)
+    assert.match(sent.at(-1)!, /`mild`: brightness 50, contrast 0, color 100, clean normal, crop auto/)
     assert.deepStrictEqual(replies, [])
   })
 })

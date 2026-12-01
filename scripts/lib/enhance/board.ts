@@ -4,8 +4,9 @@ import sharp from 'sharp'
 
 export type Preset = 'mild' | 'strong' | 'off'
 export type Clean = 'off' | 'low' | 'normal' | 'high'
-export type CropMode = 'off' | 'box' | 'straighten'
-export type BoardKind = 'auto' | 'white' | 'black'
+export type CropMode = 'auto' | 'off' | 'box' | 'straighten'
+export type BoardKind = 'auto' | 'white' | 'black' | 'paper' | 'photo'
+export type PhotoFix = 'keep' | 'fix'
 
 export interface EnhanceOptions {
   // board clean-up
@@ -18,15 +19,16 @@ export interface EnhanceOptions {
   color: number
   // haze clearing
   clean: Clean
-  // straighten falls back to box
+  // straighten falls back to box; auto skips photos
   crop: CropMode
   board: BoardKind
+  photo: PhotoFix
 }
 
 export const PRESETS: Record<Preset, EnhanceOptions> = {
-  mild: { enhance: true, brightness: 0.5, contrast: 0, color: 1, clean: 'normal', crop: 'straighten', board: 'auto' },
-  strong: { enhance: true, brightness: 1, contrast: 1, color: 1.6, clean: 'normal', crop: 'straighten', board: 'auto' },
-  off: { enhance: false, brightness: 0.5, contrast: 0, color: 1, clean: 'normal', crop: 'off', board: 'auto' }
+  mild: { enhance: true, brightness: 0.5, contrast: 0, color: 1, clean: 'normal', crop: 'auto', board: 'auto', photo: 'keep' },
+  strong: { enhance: true, brightness: 1, contrast: 1, color: 1.6, clean: 'normal', crop: 'auto', board: 'auto', photo: 'fix' },
+  off: { enhance: false, brightness: 0.5, contrast: 0, color: 1, clean: 'normal', crop: 'off', board: 'auto', photo: 'keep' }
 }
 
 // preset resets, rest override
@@ -48,19 +50,21 @@ export const resolveEnhance = (...specs: (EnhanceSpec | undefined)[]): EnhanceOp
 // settings as text
 export const describeOptions = (o: EnhanceOptions): string =>
   o.enhance
-    ? `brightness ${Math.round(o.brightness * 100)}, contrast ${Math.round(o.contrast * 100)}, color ${Math.round(o.color * 100)}, clean ${o.clean}, crop ${o.crop}`
+    ? `brightness ${Math.round(o.brightness * 100)}, contrast ${Math.round(o.contrast * 100)}, color ${Math.round(o.color * 100)}, clean ${o.clean}, crop ${o.crop}${o.photo === 'fix' ? ', photos fixed' : ''}`
     : `no clean-up, crop ${o.crop}`
 
 // preset name or custom
 export const labelOf = (o: EnhanceOptions): string => {
-  const same = (a: EnhanceOptions, b: EnhanceOptions) => a.enhance === b.enhance && a.brightness === b.brightness && a.contrast === b.contrast && a.color === b.color && a.clean === b.clean
+  const same = (a: EnhanceOptions, b: EnhanceOptions) => a.enhance === b.enhance && a.brightness === b.brightness && a.contrast === b.contrast && a.color === b.color && a.clean === b.clean && a.photo === b.photo
   return (Object.keys(PRESETS) as Preset[]).find(k => same(o, PRESETS[k])) ?? 'custom'
 }
 
 export interface EnhanceStats {
   label: string
   enhanced: boolean
-  board: 'whiteboard' | 'blackboard'
+  board: 'whiteboard' | 'blackboard' | 'paper' | 'photo'
+  // photo auto-fix
+  fixed?: boolean
   // detection
   found: 'frame' | 'frame+colour' | 'colour' | 'whole photo'
   // share of photo
@@ -108,6 +112,21 @@ const pct = (sorted: ArrayLike<number>, q: number): number => sorted[Math.min(so
 
 // second board in shot
 const MAX_OUTSIDE = 0.35
+
+// writing is one-sided, photo texture isn't
+const BOARD_POLARITY = 10
+const INK_POLARITY = 3
+const INK_TEXTURE = 0.03
+export const looksLikeBoard = (darker: number, brighter: number, n: number): boolean => {
+  const polarity = Math.max(darker, brighter) / Math.max(1, Math.min(darker, brighter))
+  return polarity >= BOARD_POLARITY || (polarity >= INK_POLARITY && (darker + brighter) / Math.max(1, n) >= INK_TEXTURE)
+}
+
+// page edge is the content edge
+const PAPER_MARGIN = 0.02
+
+// chalk dust kept on mild blackboards
+const DUST = 1
 
 const CLEAN_MAD: Record<Exclude<Clean, 'off'>, number> = { low: 9, normal: 6, high: 4 }
 
@@ -476,7 +495,7 @@ interface Crop {
 }
 
 // box crop
-export const cropFor = (mask: Uint8Array, w: number, h: number, W: number, H: number): Crop | undefined => {
+export const cropFor = (mask: Uint8Array, w: number, h: number, W: number, H: number, margin = 0.05): Crop | undefined => {
   let x0 = w, y0 = h, x1 = -1, y1 = -1
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     if (mask[y * w + x]! <= 127) continue
@@ -486,12 +505,38 @@ export const cropFor = (mask: Uint8Array, w: number, h: number, W: number, H: nu
     if (y > y1) y1 = y
   }
   if (x1 < 0) return undefined
-  const sx = W / w, sy = H / h, margin = 0.05 * Math.max(W, H)
-  const left = Math.max(0, Math.floor(x0 * sx - margin)), top = Math.max(0, Math.floor(y0 * sy - margin))
-  const right = Math.min(W, Math.ceil((x1 + 1) * sx + margin)), bottom = Math.min(H, Math.ceil((y1 + 1) * sy + margin))
+  const sx = W / w, sy = H / h, m = margin * Math.max(W, H)
+  const left = Math.max(0, Math.floor(x0 * sx - m)), top = Math.max(0, Math.floor(y0 * sy - m))
+  const right = Math.min(W, Math.ceil((x1 + 1) * sx + m)), bottom = Math.min(H, Math.ceil((y1 + 1) * sy + m))
   const crop = { left, top, width: right - left, height: bottom - top }
   // barely smaller
   return crop.width * crop.height > 0.92 * W * H ? undefined : crop
+}
+
+// photos: untouched unless fixed or cropped
+const enhancePhoto = async (src: Raw, opts: EnhanceOptions, det: { greyD: Uint8Array, medD: Uint8Array, w: number, h: number }): Promise<{ image: Raw, stats: EnhanceStats }> => {
+  const { width: W, height: H } = src
+  const raw = { raw: { width: W, height: H, channels: 3 as const } }
+  const fix = opts.enhance && opts.photo === 'fix'
+  const crop = opts.crop === 'auto' ? 'off' : opts.crop
+  const frame = crop === 'off' ? undefined : frameRegion(det.greyD, det.medD, det.w, det.h, true, new Uint8Array(det.w * det.h).fill(255))
+  const data = fix
+    ? new Uint8Array(await sharp(src.data, raw).normalise({ lower: 0.5, upper: 99.5 }).modulate({ saturation: 1.08 }).sharpen({ sigma: 0.7 }).raw().toBuffer())
+    : src.data
+  const sx = W / det.w, sy = H / det.h
+  const warp = frame && crop === 'straighten' ? straighten({ data, width: W, height: H }, frame.corners.map(([x, y]): Pt => [x * sx, y * sy]), PAPER_MARGIN) : undefined
+  const box = frame && !warp ? cropFor(frame.mask, det.w, det.h, W, H, PAPER_MARGIN) : undefined
+  const image = warp ?? (box
+    ? { data: await sharp(data, raw).extract(box).raw().toBuffer(), width: box.width, height: box.height }
+    : { data, width: W, height: H })
+  return {
+    image,
+    stats: {
+      label: labelOf(opts), enhanced: opts.enhance, board: 'photo', fixed: fix, found: frame ? 'frame' : 'whole photo', coverage: frame ? frame.mask.reduce((a, v) => a + (v > 127 ? 1 : 0), 0) / (det.w * det.h) : 1,
+      unevenBefore: 0, unevenAfter: 0, brightBefore: 0, brightAfter: 0, contrastBefore: 0, contrastAfter: 0, cleaned: 0,
+      ...warp ? { cropped: 'straightened' as const } : box ? { cropped: 'box' as const } : {}
+    }
+  }
 }
 
 export const enhanceBoard = async (src: Raw, opts: EnhanceOptions): Promise<{ image: Raw, stats: EnhanceStats } | undefined> => {
@@ -509,13 +554,18 @@ export const enhanceBoard = async (src: Raw, opts: EnhanceOptions): Promise<{ im
   const medD = await sharp(greyD, { raw: { width: det.w, height: det.h, channels: 1 } }).median(15).extractChannel(0).raw().toBuffer()
 
   // board polarity
-  let darker = 0, brighter = 0
+  let darker = 0, brighter = 0, n = 0
   for (let y = Math.floor(det.h * 0.2); y < det.h * 0.8; y++) for (let x = Math.floor(det.w * 0.2); x < det.w * 0.8; x++) {
     const d = greyD[y * det.w + x]! - medD[y * det.w + x]!
+    n++
     if (d < -35) darker++
     else if (d > 35) brighter++
   }
-  const light = opts.board === 'auto' ? darker >= brighter : opts.board === 'white'
+  const kind = opts.board === 'auto' ? looksLikeBoard(darker, brighter, n) ? darker >= brighter ? 'white' : 'black' : 'photo' : opts.board
+  if (kind === 'photo') return enhancePhoto(src, opts, { greyD, medD, w: det.w, h: det.h })
+  const light = kind !== 'black'
+  const paper = kind === 'paper'
+  const crop = opts.crop === 'auto' ? 'straighten' : opts.crop
 
   // board detection
   const colour = colourRegion(det.data, det.w, det.h)
@@ -594,7 +644,7 @@ export const enhanceBoard = async (src: Raw, opts: EnhanceOptions): Promise<{ im
   const coverage = count(small) / (det.w * det.h)
   const unevenBefore = spread(grid)
   const base: Omit<EnhanceStats, 'unevenAfter' | 'brightAfter' | 'contrastBefore' | 'contrastAfter' | 'cleaned'> = {
-    label: labelOf(opts), enhanced: opts.enhance, board: light ? 'whiteboard' : 'blackboard', found, coverage, unevenBefore,
+    label: labelOf(opts), enhanced: opts.enhance, board: paper ? 'paper' : light ? 'whiteboard' : 'blackboard', found, coverage, unevenBefore,
     brightBefore: Math.round(lum(boardRGB[0]!, boardRGB[1]!, boardRGB[2]!))
   }
   // already scanned
@@ -604,12 +654,13 @@ export const enhanceBoard = async (src: Raw, opts: EnhanceOptions): Promise<{ im
 
   const cw = clamp01(opts.contrast)
   const lift = clamp01(opts.brightness)
-  const paper = light
+  const sheet = light
     ? boardRGB.map(v => (v + (255 - v) * lift) / 255)
     : boardRGB.map(v => v / 255 * (1 - 0.08 * cw))
   const sat = Math.max(0, opts.color)
-  // blackboards always curve
-  const gamma = light ? 1.5 : 1.5 + 0.5 * cw
+  // blackboards always curve, mild keeps chalk dust
+  const gamma = light ? 1.5 : 1.2 + 0.8 * cw
+  const dust = light ? 0 : DUST * (1 - cw)
 
   const out = new Uint8Array(px.length)
   const gapsBefore: number[] = [], gapsAfter: number[] = []
@@ -626,16 +677,19 @@ export const enhanceBoard = async (src: Raw, opts: EnhanceOptions): Promise<{ im
     // tone
     const L = Math.min(1, l / HI)
     const tone = light ? (1 - cw) * L ** 1.1 + cw * l2 : l2
+    // dust haze
+    const haze = clamp01(dust * (1 - clamp01(l)))
     // colour, faded near paper
     const fade = light ? 1 - cw + cw * Math.min(1, (1 - l2) * 1.5) : Math.min(1, (1 - l2) * 1.5)
     for (let c = 0; c < 3; c++) {
       const v = c === 0 ? r : c === 1 ? g : b
       let e = clamp01(tone + (Math.min(1, v / HI) - L) * sat * fade)
-      if (light) e *= paper[c]!
+      if (light) e *= sheet[c]!
       else {
         // chalk over board
         const ink = 1 - tone
-        e = paper[c]! * (1 - ink) + Math.max(1 - e, paper[c]!) * ink
+        e = sheet[c]! * (1 - ink) + Math.max(1 - e, sheet[c]!) * ink
+        e += (1 - e) * haze
       }
       out[i + c] = Math.round(255 * (m * e + (1 - m) * px[i + c]! / 255))
     }
@@ -647,19 +701,19 @@ export const enhanceBoard = async (src: Raw, opts: EnhanceOptions): Promise<{ im
       if (l < LO + 0.2) {
         const bgBefore = light ? lum(bg[i]!, bg[i + 1]!, bg[i + 2]!) : 255 - lum(bg[i]!, bg[i + 1]!, bg[i + 2]!)
         gapsBefore.push(Math.abs(bgBefore - before))
-        gapsAfter.push(Math.abs(255 * lum(paper[0]!, paper[1]!, paper[2]!) - after))
+        gapsAfter.push(Math.abs(255 * lum(sheet[0]!, sheet[1]!, sheet[2]!) - after))
       }
     }
   }
   gapsBefore.sort((a, b) => a - b)
   gapsAfter.sort((a, b) => a - b)
-  const paperL = Math.round(255 * lum(paper[0]!, paper[1]!, paper[2]!))
+  const paperL = Math.round(255 * lum(sheet[0]!, sheet[1]!, sheet[2]!))
   // crop
   const sx = W / det.w, sy = H / det.h
   const outside = frame && found === 'frame' ? 1 - frame.inkAll : 0
-  const mayCrop = opts.crop !== 'off' && found !== 'whole photo' && outside <= MAX_OUTSIDE
-  const warp = mayCrop && opts.crop === 'straighten' && found === 'frame' && frame ? straighten({ data: out, width: W, height: H }, frame.corners.map(([x, y]): Pt => [x * sx, y * sy])) : undefined
-  const box = mayCrop && !warp ? cropFor(small, det.w, det.h, W, H) : undefined
+  const mayCrop = crop !== 'off' && found !== 'whole photo' && outside <= MAX_OUTSIDE
+  const warp = mayCrop && crop === 'straighten' && found === 'frame' && frame ? straighten({ data: out, width: W, height: H }, frame.corners.map(([x, y]): Pt => [x * sx, y * sy]), paper ? PAPER_MARGIN : undefined) : undefined
+  const box = mayCrop && !warp ? cropFor(small, det.w, det.h, W, H, paper ? PAPER_MARGIN : undefined) : undefined
   const image = warp ?? (box
     ? { data: await sharp(out, raw).extract(box).raw().toBuffer(), width: box.width, height: box.height }
     : { data: out, width: W, height: H })
@@ -672,7 +726,7 @@ export const enhanceBoard = async (src: Raw, opts: EnhanceOptions): Promise<{ im
       contrastBefore: Math.round(pct(gapsBefore, 0.5)),
       contrastAfter: Math.round(pct(gapsAfter, 0.5)),
       cleaned: onBoard ? faint / onBoard : 0,
-      ...warp ? { cropped: 'straightened' as const } : box ? { cropped: 'box' as const } : opts.crop !== 'off' && outside > MAX_OUTSIDE ? { outside } : {}
+      ...warp ? { cropped: 'straightened' as const } : box ? { cropped: 'box' as const } : crop !== 'off' && outside > MAX_OUTSIDE ? { outside } : {}
     }
   }
 }

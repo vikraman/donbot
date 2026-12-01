@@ -36,6 +36,8 @@ const image = { data: new Uint8Array([1, 2]), mime: 'image/jpeg', alt: 'A board'
 describe('captions', () => {
   it('builds a default alt from context', () => {
     assert.strictEqual(defaultAlt({ index: 0, total: 1, caption: '' }), 'Board photo')
+    assert.strictEqual(defaultAlt({ board: 'photo', index: 0, total: 2, caption: '' }), 'Photo (1 of 2)')
+    assert.strictEqual(defaultAlt({ board: 'paper', channel: 'notes', index: 0, total: 1, caption: '' }), 'Photo of a page from #notes')
     assert.strictEqual(defaultAlt({ board: 'blackboard', channel: 'cs-theory', date: '28 Nov 2026', index: 1, total: 3, caption: 'Yoneda lemma\nproof\n\n#cats' }),
       'Blackboard photo from #cs-theory, 28 Nov 2026 (2 of 3): Yoneda lemma proof')
     const long = defaultAlt({ board: 'whiteboard', index: 0, total: 1, caption: 'word '.repeat(200) })

@@ -387,7 +387,7 @@ describe('Social', () => {
     await ask('bob', 'social here')
     assert.strictEqual(sent.at(-1), 'Only someone who can manage this channel can do that.')
     await ask('sam', 'social here mastodon hold 5m tag whiteboard, category theory', true)
-    assert.match(sent.at(-1)!, /sends 📣'd photos to Mastodon 5m after the 📣, tagged #whiteboard #category #theory, enhance mild \(brightness 50, contrast 0, color 100, clean normal, crop straighten\)/)
+    assert.match(sent.at(-1)!, /sends 📣'd photos to Mastodon 5m after the 📣, tagged #whiteboard #category #theory, enhance mild \(brightness 50, contrast 0, color 100, clean normal, crop auto\)/)
     await ask('sam', 'social here hold none', true)
     assert.match(sent.at(-1)!, /to Mastodon right after/)
     await ask('bob', 'social status')

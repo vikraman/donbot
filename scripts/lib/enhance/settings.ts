@@ -9,13 +9,17 @@ const PRESET_WORDS: Record<string, Preset> = {
   off: 'off', none: 'off', no: 'off', original: 'off', raw: 'off'
 }
 const CLEAN_WORDS: Record<string, Clean> = { off: 'off', none: 'off', low: 'low', less: 'low', normal: 'normal', high: 'high', more: 'high' }
-const CROP_WORDS: Record<string, CropMode> = { off: 'off', none: 'off', no: 'off', box: 'box', straighten: 'straighten', on: 'straighten', yes: 'straighten' }
-const BOARD_WORDS: Record<string, BoardKind> = { auto: 'auto', white: 'white', black: 'black', chalk: 'black', green: 'black' }
+const CROP_WORDS: Record<string, CropMode> = { auto: 'auto', off: 'off', none: 'off', no: 'off', box: 'box', straighten: 'straighten', on: 'straighten', yes: 'straighten' }
+const BOARD_WORDS: Record<string, BoardKind> = { auto: 'auto', white: 'white', black: 'black', chalk: 'black', green: 'black', paper: 'paper', photo: 'photo' }
+const PAPER: EnhanceSpec = { board: 'paper', brightness: 1 }
+const PHOTO: EnhanceSpec = { board: 'photo', photo: 'fix' }
 // one-word settings
 const FLAGS: Record<string, EnhanceSpec> = {
   crop: { crop: 'straighten' }, straighten: { crop: 'straighten' }, box: { crop: 'box' },
   nocrop: { crop: 'off' }, uncropped: { crop: 'off' }, full: { crop: 'off' },
-  whiteboard: { board: 'white' }, blackboard: { board: 'black' }, chalkboard: { board: 'black' }
+  whiteboard: { board: 'white' }, blackboard: { board: 'black' }, chalkboard: { board: 'black' },
+  paper: PAPER, notes: PAPER, note: PAPER, document: PAPER, doc: PAPER, page: PAPER, receipt: PAPER,
+  photo: PHOTO, picture: PHOTO, pic: PHOTO, fix: { photo: 'fix' }, nofix: { photo: 'keep' }
 }
 const NUMBERS: Record<string, ['brightness' | 'contrast' | 'color', number]> = {
   brightness: ['brightness', 100], bright: ['brightness', 100], lift: ['brightness', 100],
@@ -49,7 +53,7 @@ export const parseEnhanceSpec = (text: string): { spec: EnhanceSpec, errors: str
     } else if (w === 'board' || w === 'type') {
       const b = BOARD_WORDS[words[++i] ?? '']
       if (b) out.board = b
-      else errors.push('board takes auto, white or black')
+      else errors.push('board takes auto, white, black, paper or photo')
     } else if (FLAGS[w]) Object.assign(out, FLAGS[w])
     else errors.push(`I don't know "${w}"`)
   }
@@ -57,7 +61,7 @@ export const parseEnhanceSpec = (text: string): { spec: EnhanceSpec, errors: str
 }
 
 // help text
-export const ENHANCE_HELP = 'mild|strong|off, brightness 0-100, contrast 0-100, color 0-200, clean off|low|normal|high, straighten|box|nocrop, whiteboard|blackboard'
+export const ENHANCE_HELP = 'mild|strong|off, brightness 0-100, contrast 0-100, color 0-200, clean off|low|normal|high, straighten|box|nocrop, whiteboard|blackboard|paper|photo, fix|nofix'
 
 const ENHANCE_LINE = /^\s*enhance(?:ment)?\s*:\s*(.*?)\s*$/i
 
@@ -86,10 +90,11 @@ const percent = (f: number): string => `${Math.round(f * 100)}%`
 export const describeStats = (s: ImageStats, size: { width: number, height: number }): string => {
   const parts: string[] = []
   const e = s.enhance
-  if (!e || !e.enhanced) parts.push('not enhanced')
+  if (e?.board === 'photo') parts.push(e.fixed ? 'photo, auto-fixed' : 'photo, untouched')
+  else if (!e || !e.enhanced) parts.push('not enhanced')
   else if (e.skipped) parts.push('already scanned')
   else {
-    parts.push(`${e.label} ${e.board}`, `board ${percent(e.coverage)}${e.found === 'frame' ? '' : ` (${e.found})`}`, `light ${e.unevenBefore}→${e.unevenAfter}`)
+    parts.push(e.board === 'paper' && e.label === 'custom' ? 'paper' : `${e.label} ${e.board}`, `board ${percent(e.coverage)}${e.found === 'frame' ? '' : ` (${e.found})`}`, `light ${e.unevenBefore}→${e.unevenAfter}`)
     if (e.brightAfter !== e.brightBefore) parts.push(`bright ${e.brightBefore}→${e.brightAfter}`)
     parts.push(`contrast ${e.contrastBefore}→${e.contrastAfter}`)
     if (e.cleaned >= 0.01) parts.push(`cleaned ${percent(e.cleaned)}`)

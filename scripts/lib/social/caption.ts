@@ -4,7 +4,7 @@ import { MAX_PHOTOS } from '../enhance/photos.ts'
 
 
 export interface AltContext {
-  board?: 'whiteboard' | 'blackboard'
+  board?: 'whiteboard' | 'blackboard' | 'paper' | 'photo'
   channel?: string
   date?: string
   index: number
@@ -16,9 +16,9 @@ const ALT_CAPTION = 250
 
 // default alt
 export const defaultAlt = ({ board, channel, date, index, total, caption }: AltContext): string => {
-  const kind = board === 'blackboard' ? 'Blackboard' : board === 'whiteboard' ? 'Whiteboard' : 'Board'
+  const kind = board === 'photo' ? 'Photo' : board === 'paper' ? 'Photo of a page' : `${board === 'blackboard' ? 'Blackboard' : board === 'whiteboard' ? 'Whiteboard' : 'Board'} photo`
   const where = [channel ? `#${channel}` : '', date ?? ''].filter(Boolean).join(', ')
-  const head = `${kind} photo${where ? ` from ${where}` : ''}${total > 1 ? ` (${index + 1} of ${total})` : ''}`
+  const head = `${kind}${where ? ` from ${where}` : ''}${total > 1 ? ` (${index + 1} of ${total})` : ''}`
   const first = caption.split(/\n\s*\n/)[0]!.replace(/\s+/g, ' ').trim()
   return first ? `${head}: ${truncate(first, ALT_CAPTION)}` : head
 }

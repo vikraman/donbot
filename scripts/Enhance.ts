@@ -1,6 +1,6 @@
 // Description:
-//   Cleans up whiteboard and blackboard photos: finds the board, evens its lighting, keeps ink colours,
-//   crops and straightens it, and replies with the result. Nothing is kept.
+//   Cleans up whiteboard, blackboard and paper photos: finds the board or page, evens its lighting, keeps ink colours,
+//   crops and straightens it, and replies with the result. Other photos come back as plain JPEGs. Nothing is kept.
 //
 // Commands:
 //   hubot enhance [settings] - Enhances the photos on this message, or on the message it replies to; the tag can go anywhere in the message.
@@ -9,7 +9,9 @@
 // Notes:
 //   Settings combine: a preset (mild, strong, off) first, then anything to override it, e.g. "enhance strong, color 100, nocrop".
 //   brightness 0-100 lifts a whiteboard towards white, contrast 0-100 deepens the writing, color 0-200 is saturation,
-//   clean off/low/normal/high clears faint marks, straighten/box/nocrop picks the crop, whiteboard/blackboard overrides detection.
+//   clean off/low/normal/high clears faint marks, straighten/box/nocrop picks the crop on any photo,
+//   whiteboard/blackboard/paper/photo overrides detection, paper gives a white page and a tight crop.
+//   Ordinary photos are left alone unless strong, photo or fix asks for a gentle auto-fix.
 //   Photos are resized to 2000px and stripped of metadata (including location).
 //
 
@@ -48,6 +50,7 @@ const commandPattern = (robot: Robot): RegExp => {
 const HELP = [
   `Tag me with \`enhance [settings]\` anywhere in a message with photos, or in a reply to one. Settings: ${ENHANCE_HELP}.`,
   'A preset comes first and the rest override it, e.g. `enhance strong, color 100, nocrop` or `enhance off, straighten`.',
+  'Notes, receipts and scans: `enhance paper`. Ordinary photos come back as plain JPEGs (GPS removed); `enhance photo` or `strong` also auto-fixes them, and `straighten` works on them too.',
   ...(Object.keys(PRESETS) as Preset[]).map(p => `\`${p}\`: ${describeOptions(PRESETS[p])}`),
   'Without settings it uses `mild`.'
 ].join('\n')

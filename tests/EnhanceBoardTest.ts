@@ -66,6 +66,14 @@ describe('enhance settings', () => {
     assert.deepStrictEqual(parseEnhanceSpec('brightness 150 sparkly color 300').errors, ['brightness takes 0-100', 'I don\'t know "sparkly"', 'color takes 0-200'])
   })
 
+  it('parses paper, photo and crop words', () => {
+    assert.deepStrictEqual(parseEnhanceSpec('paper').spec, { board: 'paper', brightness: 1 })
+    assert.deepStrictEqual(parseEnhanceSpec('receipt, brightness 60').spec, { board: 'paper', brightness: 0.6 })
+    assert.deepStrictEqual(parseEnhanceSpec('photo straighten').spec, { board: 'photo', photo: 'fix', crop: 'straighten' })
+    assert.deepStrictEqual(parseEnhanceSpec('strong nofix crop auto').spec, { preset: 'strong', photo: 'keep', crop: 'auto' })
+    assert.deepStrictEqual(parseEnhanceSpec('board photo').spec, { board: 'photo' })
+  })
+
   it('resolves channel and message settings, a preset resetting the ones before', () => {
     assert.deepStrictEqual(resolveEnhance(), PRESETS.mild)
     assert.deepStrictEqual(resolveEnhance({ preset: 'strong', clean: 'high' }, { brightness: 0.3 }), { ...PRESETS.strong, clean: 'high', brightness: 0.3 })
@@ -84,6 +92,11 @@ describe('enhance settings', () => {
     }, { width: 1821, height: 1322 })
     assert.strictEqual(line, 'mild whiteboard · board 69% · light 38→8 · bright 203→229 · contrast 152→165 · cleaned 24% · straightened · 4032×3024→1821×1322 · 3.5MB→255KB · GPS removed')
     assert.strictEqual(describeStats({ inWidth: 800, inHeight: 600, inBytes: 90_000, outBytes: 80_000, metadata: 'none' }, { width: 800, height: 600 }), 'not enhanced · 90KB→80KB')
+    const photo = { label: 'mild', enhanced: true, board: 'photo' as const, found: 'whole photo' as const, coverage: 1, unevenBefore: 0, unevenAfter: 0, brightBefore: 0, brightAfter: 0, contrastBefore: 0, contrastAfter: 0, cleaned: 0 }
+    const size = { inWidth: 800, inHeight: 600, inBytes: 90_000, outBytes: 80_000, metadata: 'location' as const }
+    assert.strictEqual(describeStats({ ...size, enhance: { ...photo, fixed: false } }, { width: 800, height: 600 }), 'photo, untouched · 90KB→80KB · GPS removed')
+    assert.strictEqual(describeStats({ ...size, enhance: { ...photo, fixed: true, cropped: 'straightened' } }, { width: 700, height: 500 }), 'photo, auto-fixed · straightened · 800×600→700×500 · 90KB→80KB · GPS removed')
+    assert.match(describeStats({ ...size, enhance: { ...photo, label: 'custom', board: 'paper', found: 'frame', unevenBefore: 30, unevenAfter: 0, brightBefore: 190, brightAfter: 255 } }, { width: 800, height: 600 }), /^paper · board 100% · light 30→0 · bright 190→255/)
   })
 
   it('crops to the board with a margin, and not when it would barely change', () => {
@@ -91,6 +104,7 @@ describe('enhance settings', () => {
     for (let y = 20; y < 70; y++) for (let x = 10; x < 90; x++) mask[y * 100 + x] = 255
     assert.deepStrictEqual(cropFor(mask, 100, 100, 1000, 1000), { left: 50, top: 150, width: 900, height: 600 })
     assert.strictEqual(cropFor(new Uint8Array(100 * 100).fill(255), 100, 100, 1000, 1000), undefined)
+    assert.deepStrictEqual(cropFor(mask, 100, 100, 1000, 1000, 0.02), { left: 80, top: 180, width: 840, height: 540 })
     assert.deepStrictEqual(parseEnhanceSpec('strong crop').spec, { preset: 'strong', crop: 'straighten' })
   })
 
@@ -119,9 +133,50 @@ describe('enhance settings', () => {
 
 })
 
+// smooth colour texture, no ink
+const photoScene = (w: number, h: number): Raw => {
+  const data = new Uint8Array(w * h * 3)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 3
+    const t = Math.sin(x / 9) * Math.cos(y / 13) + 0.5 * Math.sin((x + y) / 5)
+    data[i] = 120 + Math.round(60 * t)
+    data[i + 1] = 140 + Math.round(40 * Math.sin(x / 17 + y / 23))
+    data[i + 2] = 90 + Math.round(50 * Math.cos(y / 7))
+  }
+  return { data, width: w, height: h }
+}
+
 describe('board enhancement', () => {
+  const whiteboard = () => scene({ w: 1600, h: 1200, wall: [232, 214, 178], board: [200, 150, 1400, 1050], paper: [215, 212, 204], gradient: 0.25, frame: [120, 120, 125], ink: [[30, 40, 140], [180, 30, 40], [25, 25, 30]] })
+
+  it('leaves ordinary photos alone, auto-fixes them only when asked', async () => {
+    const src = photoScene(1200, 900)
+    const mild = await enhanceBoard(src, PRESETS.mild)
+    assert.strictEqual(mild?.stats.board, 'photo')
+    assert.strictEqual(mild.stats.fixed, false)
+    assert.strictEqual(mild.image.data, src.data)
+    const strong = await enhanceBoard(src, PRESETS.strong)
+    assert.strictEqual(strong?.stats.fixed, true)
+    assert.deepStrictEqual([strong.image.width, strong.image.height], [1200, 900])
+    assert.notDeepStrictEqual(strong.image.data, src.data)
+    assert.strictEqual(strong.stats.cropped, undefined)
+  })
+
+  it('straightens a photo when asked, and treats paper with a tighter crop', async () => {
+    const src = whiteboard()
+    const photo = await enhanceBoard(src, resolveEnhance({ board: 'photo', crop: 'straighten' }))
+    assert.strictEqual(photo?.stats.board, 'photo')
+    assert.strictEqual(photo.stats.cropped, 'straightened')
+    const board = await enhanceBoard(src, PRESETS.mild)
+    const paper = await enhanceBoard(src, resolveEnhance({ board: 'paper', brightness: 1 }))
+    assert.strictEqual(board?.stats.cropped, 'straightened')
+    assert.strictEqual(paper?.stats.board, 'paper')
+    assert.strictEqual(paper.stats.brightAfter, 255)
+    assert.ok(paper.image.width < board.image.width && paper.image.height < board.image.height, `${paper.image.width} vs ${board.image.width}`)
+  })
+
   it('evens a framed whiteboard, keeps ink colours and leaves the wall alone', async () => {
-    const src = scene({ w: 1600, h: 1200, wall: [232, 214, 178], board: [200, 150, 1400, 1050], paper: [215, 212, 204], gradient: 0.25, frame: [120, 120, 125], ink: [[30, 40, 140], [180, 30, 40], [25, 25, 30]] })
+    const src = whiteboard()
     const result = await enhanceBoard(src, { ...PRESETS.mild, crop: 'off' })
     assert.ok(result)
     const { image, stats } = result
@@ -150,6 +205,19 @@ describe('board enhancement', () => {
     // green board, bright chalk
     assert.ok(board[1] > board[0] && board[1] > board[2], `board ${board.join()}`)
     assert.ok(chalk[0] > board[0] + 100, `chalk ${chalk.join()} board ${board.join()}`)
+  })
+
+  it('keeps some chalk dust on mild blackboards, clears it on strong', async () => {
+    const src = scene({ w: 1600, h: 1200, wall: [200, 190, 170], board: [150, 120, 1450, 1080], paper: [50, 95, 75], gradient: 0, frame: [140, 100, 70], ink: [[235, 235, 225]] })
+    // dust smear
+    for (let y = 1000; y < 1060; y++) for (let x = 300; x < 1300; x++) for (let c = 0; c < 3; c++) src.data[(y * 1600 + x) * 3 + c]! += 22
+    const gap = async (preset: 'mild' | 'strong') => {
+      const { image } = (await enhanceBoard(src, { ...PRESETS[preset], crop: 'off' }))!
+      return px(image, 800, 1030)[0] - px(image, 800, 1075)[0]
+    }
+    const mild = await gap('mild'), strong = await gap('strong')
+    assert.ok(mild >= 8, `mild ${mild}`)
+    assert.ok(strong < mild, `strong ${strong} mild ${mild}`)
   })
 
   it('leaves scanner-app output alone, and does nothing when off', async () => {
