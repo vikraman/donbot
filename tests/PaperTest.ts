@@ -1,12 +1,13 @@
-import { describe, it, beforeEach } from 'node:test'
+import { describe, it, beforeEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import type { AddressInfo } from 'node:net'
 
 import { setupRobot, collect, collectRooms, brainUser } from './helpers/setup.ts'
 import type { TestRobot } from './helpers/setup.ts'
-import { discordMessage, runDueJobs, withMessage } from './helpers/fakes.ts'
+import { discordMessage, runDueJobs, withEnv, withMessage } from './helpers/fakes.ts'
 
-import { bar, celebrations, fromSnapshot, renderDaily, renderPaper, renderStats, sign, spark, verify } from '../scripts/Paper.ts'
+import { bar, celebrations, fromSnapshot, meterKeys, renderDaily, renderPaper, renderStats, roadAt, sign, spark, verify } from '../scripts/Paper.ts'
+import { sealToken } from '../scripts/lib/beeminder.ts'
 import type { PaperRec } from '../scripts/Paper.ts'
 import { policyFor } from '../scripts/lib/policy.ts'
 import { DAY_MS } from '../scripts/lib/time.ts'
@@ -99,6 +100,22 @@ describe('paper helpers', () => {
     assert.ok(news.some(n => /Every section/.test(n)))
   })
 
+  it('reads roads and keeps meter values across snapshots', () => {
+    assert.strictEqual(roadAt([[0, 0, 0], [10, 10, 1]], 5), 5)
+    assert.strictEqual(roadAt([[0, 0, 0], [10, 10, 1]], 20), 10)
+    assert.strictEqual(roadAt(undefined, 5), undefined)
+    const prev = { ...fromSnapshot(snap(), undefined)!, meters: [{ source: 'github' as const, repo: 'a/b' }, { source: 'beeminder' as const, goal: 'g', user: 'u1' }] }
+    prev.metrics = { ...prev.metrics, 'github.ci': 0, 'bee.g': 3 }
+    prev.goals = [...prev.goals, { slug: 'g', metric: 'bee.g', road: 2 }]
+    assert.deepStrictEqual(meterKeys(prev), ['github.commits', 'github.ci', 'bee.g'])
+    const next = fromSnapshot(snap(), prev)!
+    assert.strictEqual(next.metrics['github.ci'], 0)
+    assert.strictEqual(next.metrics['bee.g'], 3)
+    assert.ok(next.goals.some(g => g.slug === 'g') && next.goals.some(g => g.slug === 'inc_pages'))
+    assert.strictEqual(next.meters?.length, 2)
+    assert.match(renderPaper(next), /❌ CI failing/)
+  })
+
   it('projects trends from history', () => {
     const p = paper({ history: { '2026-12-01': { pages: 2, commits: 1 }, '2026-12-05': { pages: 4, commits: 0 }, '2026-12-09': { pages: 6, commits: 3 } } })
     const text = renderStats(p, 30, Date.parse('2026-12-09T12:00:00Z'))
@@ -169,6 +186,40 @@ describe('Paper', () => {
     assert.strictEqual(await postSnap(robot, [snap({ metrics: { pages: 20, 'build.ok': 1 } })]), 200)
     assert.ok(rooms.some(r => r.room === 'room' && /pages target of 20/.test(r.text)))
     assert.strictEqual(await postSnap(robot, [snap()], { ts: String(Math.floor(Date.now() / 1000) - 100) }), 409)
+  })
+
+  it('follows github and beeminder meters', async () => {
+    const { robot } = state
+    const say = sayer(robot)
+    const sent = collect(robot)
+    const now = Date.now()
+    mock.method(globalThis, 'fetch', async (url: string) => {
+      const body = url.includes('/commits?') ? [{}, {}, {}]
+        : url.includes('/actions/runs') ? { workflow_runs: [{ conclusion: 'success' }] }
+          : url.includes('goals.json') ? [{ slug: 'writing', curval: 7, goalval: 20, safebuf: 2, losedate: 0, fullroad: [[now / 1000 - 86400, 0, 0], [now / 1000 + 86400, 10, 5]] }]
+            : { username: 'vik' }
+      return { status: 200, headers: new Headers(), json: async () => body }
+    })
+    await say('u1', 'paper add lics "My paper" due in 40 days', { staff: true })
+    await say('u1', 'paper meter lics github nope', { staff: true })
+    assert.match(sent.at(-1)!, /doesn't look like a repo/)
+    await say('u1', 'paper meter lics github https://github.com/o/r papers/', { staff: true })
+    assert.match(sent.at(-1)!, /follows github o\/r \(papers\)[\s\S]*commits today.* 3[\s\S]*✅ CI passing/)
+    await say('u1', 'paper meter lics github o/r papers', { staff: true })
+    assert.match(sent.at(-1)!, /already has that meter/)
+    await say('u1', 'paper meter lics beeminder writing', { staff: true })
+    assert.match(sent.at(-1)!, /Link your Beeminder account first/)
+    await withEnv({ BEEMINDER_TOKEN_KEY: 'k'.repeat(44) }, async () => {
+      robot.brain.set('bee:token:u1', sealToken('tok12345'))
+      await say('u1', 'paper meter lics beeminder writing', { staff: true })
+    })
+    assert.match(sent.at(-1)!, /writing.+▓+░+ 7\/20 🟢 road 5, 2 safe days/)
+    await say('u2', 'paper meters lics')
+    assert.strictEqual(sent.at(-1), '1. github o/r (papers)\n2. beeminder writing')
+    await say('u1', 'paper unmeter lics 2', { staff: true })
+    await say('u2', 'paper lics')
+    assert.doesNotMatch(sent.at(-1)!, /writing/)
+    assert.ok(robot.brain.get('schedule:paper-meters'))
   })
 
   it('turns the endpoint off without a secret', async () => {

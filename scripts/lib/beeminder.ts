@@ -26,6 +26,10 @@ export interface Goal {
   frozen?: boolean
   // iso time of the last data change
   lasttouch?: string
+  curval?: number
+  goalval?: number | null
+  // [unix seconds, value, rate] rows, nulls filled in
+  fullroad?: [number, number, number][]
 }
 
 export interface Datapoint {

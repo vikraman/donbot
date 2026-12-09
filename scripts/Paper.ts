@@ -10,6 +10,10 @@
 //   hubot paper date <id> <name> <when> - Sets another date on a paper, e.g. abstract or arxiv (Manage Channels).
 //   hubot paper target <id> <meter> <n> - Sets a target for a meter, shown as a progress bar (Manage Channels).
 //   hubot paper log <id> <meter> <n> - Records today's value of a meter by hand.
+//   hubot paper meter <id> github <owner/repo> [path] - Counts the repo's commits each day and shows its CI status (Manage Channels).
+//   hubot paper meter <id> beeminder <goal> - Follows one of your Beeminder goals: value, road and safe days (Manage Channels).
+//   hubot paper meters <id> - Lists a paper's meters.
+//   hubot paper unmeter <id> <n> - Removes meter <n> (Manage Channels).
 //   hubot paper remind <id> [at <time>] - Posts a daily progress reminder here until the deadline, twice a day in the last week (Manage Channels).
 //   hubot paper remind <id> off - Stops the reminders here (Manage Channels).
 //   hubot paper done <id> - Marks a paper submitted and stops its reminders (Manage Channels).
@@ -17,6 +21,7 @@
 //
 // Notes:
 //   paperminder posts snapshots to /paperminder/snapshot, signed with PAPERMINDER_SECRET.
+//   GitHub and Beeminder meters refresh hourly. Beeminder meters need `bee link` first.
 //
 // Configuration:
 //   PAPERMINDER_SECRET - Shared secret for paperminder snapshots. The endpoint is off without it.
@@ -26,14 +31,16 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 
 import type { Robot, Response } from 'hubot'
 
+import { beeminderClient, openToken } from './lib/beeminder.ts'
 import { formatDuration } from './lib/duration.ts'
 import { defineFeature } from './lib/features.ts'
+import { githubClient, parseRepo } from './lib/github.ts'
 import { required } from './lib/match.ts'
 import { canManage, MANAGE_ONLY } from './lib/permissions.ts'
 import { postToRoom } from './lib/rooms.ts'
 import { scheduler } from './lib/schedule.ts'
 import { ALL_DAYS, DAY_MS, HOUR_MS, dayKey, formatWhen, fromZoned, parseClock, zonedParts } from './lib/time.ts'
-import { tzNote, userTz } from './lib/timezone.ts'
+import { defaultTz, tzNote, userTz } from './lib/timezone.ts'
 import { parseWhen } from './lib/when.ts'
 
 defineFeature({ id: 'papers', label: 'Papers', level: 'professional', help: ['hubot paper', 'hubot papers'] })
@@ -41,7 +48,9 @@ defineFeature({ id: 'papers', label: 'Papers', level: 'professional', help: ['hu
 const KEY = 'paper:papers'
 const LAST_TS_KEY = 'paper:lastTs'
 const ID_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/i
-const RESERVED = new Set(['add', 'list', 'remove', 'delete', 'date', 'target', 'log', 'remind', 'done', 'submitted', 'stats', 'help'])
+const RESERVED = new Set(['add', 'list', 'remove', 'delete', 'date', 'target', 'log', 'remind', 'done', 'submitted', 'stats', 'help', 'meter', 'meters', 'unmeter'])
+const MAX_METERS = 6
+const POLL_MS = HOUR_MS
 const MAX_PAPERS = 50
 const MAX_HISTORY_DAYS = 180
 const MAX_SKEW_S = 300
@@ -63,7 +72,12 @@ export interface Goal {
   metric: string
   road?: number
   target?: number
+  safebuf?: number
 }
+
+export type Meter =
+  | { source: 'github', repo: string, path?: string }
+  | { source: 'beeminder', goal: string, user: string }
 
 export interface PaperRec {
   id: string
@@ -86,6 +100,7 @@ export interface PaperRec {
   // day -> metrics
   history: Record<string, Record<string, number>>
   updated?: number
+  meters?: Meter[]
 }
 
 interface Remind {
@@ -99,14 +114,17 @@ const LABELS: Record<string, string> = {
   pages: 'pages', words: 'words', 'sections.filled': 'sections', todos: 'todos', 'agda.sorry': 'sorry',
   'agda.holes': 'holes', 'agda.postulates': 'postulates', commits: 'commits today', citations: 'citations'
 }
-const SHORT = ['pages', 'sections.filled', 'todos', 'agda.sorry', 'agda.holes', 'commits']
+const SHORT = ['pages', 'sections.filled', 'todos', 'agda.sorry', 'agda.holes', 'commits', 'github.commits']
 // meters where going down is progress
 const DOWN = new Set(['todos', 'agda.sorry', 'agda.holes', 'agda.postulates', 'build.overfull', 'build.warnings', 'github.issues'])
-const HIDDEN = new Set(['sections.total', 'pages.total', 'build.ok', 'build.secs', 'dirty', 'lines', 'build.undefined', 'build.warnings', 'build.overfull'])
+const HIDDEN = new Set(['github.ci', 'sections.total', 'pages.total', 'build.ok', 'build.secs', 'dirty', 'lines', 'build.undefined', 'build.warnings', 'build.overfull'])
 
-export const labelOf = (m: string): string => LABELS[m] ?? m.replace(/^(agda|cmd|github)\./, '')
+export const labelOf = (m: string): string => LABELS[m] ?? (m === 'github.commits' ? 'commits today' : m === 'github.ci' ? 'ci' : m.replace(/^(agda|cmd|github|bee)\./, ''))
 
-const num = (n: number): string => Number.isInteger(n) ? String(n) : n.toFixed(1)
+const num = (n: number): string => {
+  const r = Math.round(n * 10) / 10
+  return Number.isInteger(r) ? String(r) : r.toFixed(1)
+}
 const signed = (n: number): string => n > 0 ? `+${num(n)}` : num(n)
 
 export const bar = (value: number, target: number, width = 10): string => {
@@ -148,7 +166,8 @@ const roadNote = (p: PaperRec, m: string): string => {
   const v = p.metrics[m]
   if (!goal || v === undefined) return ''
   const ahead = DOWN.has(m) ? goal.road! - v : v - goal.road!
-  return ahead >= 0 ? ` 🟢 road ${num(goal.road!)}` : ` 🔴 ${num(-ahead)} behind the road`
+  const safe = goal.safebuf !== undefined ? `, ${goal.safebuf} safe day${goal.safebuf === 1 ? '' : 's'}` : ''
+  return ahead >= 0 ? ` 🟢 road ${num(goal.road!)}${safe}` : ` 🔴 ${num(-ahead)} behind the road${safe}`
 }
 
 const meterLine = (p: PaperRec, m: string, withBar: boolean): string => {
@@ -170,6 +189,8 @@ export const renderPaper = (p: PaperRec, now = Date.now()): string => {
   const ordered = [...SHORT.filter(m => ms.includes(m)), ...ms.filter(m => !SHORT.includes(m)).sort()]
   for (const m of ordered) lines.push(meterLine(p, m, true))
   if (p.metrics['build.ok'] === 0) lines.push('⚠️ the last build failed')
+  const ci = p.metrics['github.ci']
+  if (ci !== undefined) lines.push(ci === 1 ? '✅ CI passing' : ci === 0 ? '❌ CI failing' : '⏳ CI running')
   const open = p.sections?.filter(s => !s.filled).map(s => s.title)
   if (open?.length) lines.push(`✍️ to write: ${open.join(', ')}`)
   if (p.milestones?.length) lines.push(`🎯 ${p.milestones.join(' · ')}`)
@@ -189,6 +210,7 @@ export const renderDaily = (p: PaperRec, now = Date.now(), evening = false): str
     if (note) lines.push(`${labelOf(g.metric)}:${note}`)
   }
   if (p.metrics['build.ok'] === 0) lines.push('⚠️ the last build failed')
+  if (p.metrics['github.ci'] === 0) lines.push('❌ CI failing')
   if (p.milestones?.length) lines.push(`🎯 today: ${p.milestones.join(' · ')}`)
   if (p.source === 'metered' && p.updated && now - p.updated > STALE_MS) lines.push(`⚠️ no paperminder snapshot for ${formatDuration(now - p.updated)}`)
   if (left <= DAY_MS && left > 0) lines.push(`Due ${formatDuration(left)} from now. You've got this!`)
@@ -226,6 +248,32 @@ export const renderStats = (p: PaperRec, days: number, now = Date.now(), tz = 'U
   if (rows.some(([, v]) => v.commits !== undefined)) lines.push(`🔥 commits on ${active} of ${rows.length} days`)
   return lines.join('\n')
 }
+
+// metrics donbot's own meters write, kept across snapshots
+export const meterKeys = (p: PaperRec | undefined): string[] => (p?.meters ?? []).flatMap(m =>
+  m.source === 'github' ? ['github.commits', 'github.ci', ...(p!.source === 'manual' ? ['commits'] : [])] : [`bee.${m.goal}`])
+
+// value of a filled-in road at a unix time
+export const roadAt = (rows: [number, number, number][] | undefined, sec: number): number | undefined => {
+  if (!rows?.length) return undefined
+  if (sec <= rows[0]![0]) return rows[0]![1]
+  for (let i = 1; i < rows.length; i++) {
+    const [t0, v0] = rows[i - 1]!
+    const [t1, v1] = rows[i]!
+    if (sec <= t1) return t1 === t0 ? v1 : v0 + (v1 - v0) * (sec - t0) / (t1 - t0)
+  }
+  return rows.at(-1)![1]
+}
+
+export const withMeterValues = (p: PaperRec, values: Record<string, number>, goals: Goal[], day: string): PaperRec => ({
+  ...p,
+  metrics: { ...p.metrics, ...values },
+  goals: [...p.goals.filter(g => !goals.some(n => n.slug === g.slug)), ...goals],
+  history: { ...p.history, [day]: { ...p.history[day], ...values } }
+})
+
+export const describeMeter = (m: Meter): string =>
+  m.source === 'github' ? `github ${m.repo}${m.path ? ` (${m.path})` : ''}` : `beeminder ${m.goal}`
 
 export const sign = (secret: string, ts: string, payload: string): string =>
   createHmac('sha256', secret).update(`${ts}.${payload}`).digest('hex')
@@ -269,6 +317,7 @@ export const fromSnapshot = (s: Snapshot, prev: PaperRec | undefined, now = Date
     if (Number.isFinite(at)) dates[k.slice(0, 20)] = at
   }
   const metrics = numbers(s.metrics)
+  for (const k of meterKeys(prev)) if (metrics[k] === undefined && prev?.metrics[k] !== undefined) metrics[k] = prev.metrics[k]
   const day = str(s.day, 10) ?? new Date(now).toISOString().slice(0, 10)
   const history = { ...prev?.history, [day]: metrics }
   for (const d of Object.keys(history).sort().slice(0, -MAX_HISTORY_DAYS)) delete history[d]
@@ -286,9 +335,14 @@ export const fromSnapshot = (s: Snapshot, prev: PaperRec | undefined, now = Date
     metrics,
     deltas: numbers(s.deltas),
     targets: prev?.targets ?? {},
-    goals: (s.goals ?? []).flatMap(g => typeof g.slug === 'string' && typeof g.metric === 'string'
-      ? [{ slug: g.slug, metric: g.metric, road: typeof g.road === 'number' ? g.road : undefined, target: typeof g.target === 'number' ? g.target : undefined }]
-      : []),
+    goals: (() => {
+      const fresh: Goal[] = (s.goals ?? []).flatMap(g => typeof g.slug === 'string' && typeof g.metric === 'string'
+        ? [{ slug: g.slug, metric: g.metric, road: typeof g.road === 'number' ? g.road : undefined, target: typeof g.target === 'number' ? g.target : undefined }]
+        : [])
+      const kept = (prev?.goals ?? []).filter(g => meterKeys(prev).includes(g.metric) && !fresh.some(f => f.slug === g.slug))
+      return [...fresh, ...kept]
+    })(),
+    meters: prev?.meters,
     sections: Array.isArray(s.sections)
       ? s.sections.slice(0, 40).map(x => ({ title: str(x.title, 80) ?? '?', words: Number(x.words) || 0, todos: Number(x.todos) || 0, filled: x.filled === true }))
       : prev?.sections,
@@ -496,6 +550,126 @@ export default async (robot: Robot) => {
     if (RESERVED.has(id)) return
     const p = await find(res, id)
     if (p) await res.send(renderPaper(p))
+  })
+
+  const gh = githubClient(process.env.GITHUB_TOKEN || undefined)
+
+  const refresh = async (id: string) => {
+    const p = get(id)
+    if (!p?.meters?.length) return
+    const tz = defaultTz()
+    const now = Date.now()
+    const z = zonedParts(now, tz)
+    const since = new Date(fromZoned(z.year, z.month, z.day, 0, 0, tz)).toISOString()
+    const values: Record<string, number> = {}
+    const goals: Goal[] = []
+    for (const m of p.meters) {
+      try {
+        if (m.source === 'github') {
+          const q = new URLSearchParams({ since, per_page: '100', ...(m.path ? { path: m.path } : {}) })
+          const commits = await gh.get<unknown[]>(`/repos/${m.repo}/commits?${q}`)
+          if (commits.body) values[p.source === 'manual' ? 'commits' : 'github.commits'] = commits.body.length
+          const runs = await gh.get<{ workflow_runs?: { conclusion?: string | null }[] }>(`/repos/${m.repo}/actions/runs?per_page=1`)
+          const run = runs.body?.workflow_runs?.[0]
+          if (run) values['github.ci'] = run.conclusion === 'success' ? 1 : run.conclusion === 'failure' ? 0 : -1
+        } else {
+          const token = openToken(robot.brain.get(`bee:token:${m.user}`))
+          if (!token) continue
+          const client = beeminderClient(token)
+          const user = (robot.brain.get(`bee:user:${m.user}`) as string | null) ?? (await client.me()).body?.username
+          if (!user) continue
+          const g = (await client.goals(user)).body?.find(x => x.slug === m.goal)
+          if (!g) continue
+          const metric = `bee.${g.slug}`
+          if (typeof g.curval === 'number') values[metric] = g.curval
+          goals.push({ slug: g.slug, metric, road: roadAt(g.fullroad, now / 1000), target: g.goalval ?? undefined, safebuf: g.safebuf })
+        }
+      } catch (error) {
+        robot.logger.warn(`paper ${id}: ${m.source} meter failed: ${String(error)}`)
+      }
+    }
+    const fresh = get(id)
+    if (!fresh) return
+    const next = withMeterValues(fresh, values, goals, dayKey(now, tz))
+    put(next)
+    for (const line of celebrations(fresh, next)) for (const room of roomsFor(id)) await postToRoom(robot, room, line, 'papers')
+  }
+
+  const poller = scheduler<{ kind: 'meters' }>(robot, 'paper-meters', async () => {
+    for (const p of Object.values(read())) if (p.status === 'active' && p.meters?.length) await refresh(p.id)
+  })
+  const ensurePoll = () => {
+    if (!poller.get('meters')) poller.add({ id: 'meters', at: Date.now() + POLL_MS, tz: defaultTz(), repeat: { kind: 'interval', everyMs: POLL_MS }, data: { kind: 'meters' } })
+  }
+
+  const addMeter = async (res: Response, p: PaperRec, meter: Meter) => {
+    const meters = p.meters ?? []
+    if (meters.length >= MAX_METERS) {
+      await res.send(`\`${p.id}\` already has ${MAX_METERS} meters. \`${robot.name} paper unmeter ${p.id} <n>\` removes one.`)
+      return
+    }
+    if (meters.some(m => describeMeter(m) === describeMeter(meter))) {
+      await res.send(`\`${p.id}\` already has that meter.`)
+      return
+    }
+    put({ ...p, meters: [...meters, meter] })
+    ensurePoll()
+    await refresh(p.id)
+    await res.send(`📏 ${header(p)} now follows ${describeMeter(meter)}, refreshed hourly.\n${renderPaper(get(p.id)!)}`)
+  }
+
+  robot.respond(/paper meter (\S+) github (\S+)(?: (\S+))?$/i, { id: 'papers.meterGithub' }, async res => {
+    if (!await staffOnly(res)) return
+    const p = await find(res, required(res.match, 1))
+    if (!p) return
+    const repo = parseRepo(required(res.match, 2))
+    if (!repo) {
+      await res.send('That doesn\'t look like a repo. Try `owner/repo` or a github.com link.')
+      return
+    }
+    const path = res.match[3]?.replace(/^\/+|\/+$/g, '').slice(0, 100)
+    await addMeter(res, p, { source: 'github', repo, ...(path ? { path } : {}) })
+  })
+
+  robot.respond(/paper meter (\S+) (?:bee|beeminder) ([\w-]{1,60})$/i, { id: 'papers.meterBee' }, async res => {
+    if (!await staffOnly(res)) return
+    const p = await find(res, required(res.match, 1))
+    if (!p) return
+    const user = res.message.user.id
+    if (!openToken(robot.brain.get(`bee:token:${user}`))) {
+      await res.send(`Link your Beeminder account first: DM me \`${robot.name} bee link <token>\`.`)
+      return
+    }
+    await addMeter(res, p, { source: 'beeminder', goal: required(res.match, 2), user })
+  })
+
+  robot.respond(/paper meters (\S+)$/i, { id: 'papers.meters' }, async res => {
+    const p = await find(res, required(res.match, 1))
+    if (!p) return
+    const meters = p.meters ?? []
+    await res.send(meters.length
+      ? meters.map((m, i) => `${i + 1}. ${describeMeter(m)}`).join('\n')
+      : `No meters on \`${p.id}\`. \`${robot.name} paper meter ${p.id} github <owner/repo>\` adds one.`)
+  })
+
+  robot.respond(/paper unmeter (\S+) #?(\d+)$/i, { id: 'papers.unmeter' }, async res => {
+    if (!await staffOnly(res)) return
+    const p = await find(res, required(res.match, 1))
+    if (!p) return
+    const n = Number(required(res.match, 2))
+    const meter = p.meters?.[n - 1]
+    if (!meter) {
+      await res.send(`There's no meter ${n} on \`${p.id}\`.`)
+      return
+    }
+    const keys = meterKeys({ ...p, meters: [meter] })
+    put({
+      ...p,
+      meters: p.meters!.filter((_, i) => i !== n - 1),
+      metrics: Object.fromEntries(Object.entries(p.metrics).filter(([k]) => !keys.includes(k))),
+      goals: p.goals.filter(g => !keys.includes(g.metric))
+    })
+    await res.send(`Removed ${describeMeter(meter)} from \`${p.id}\`.`)
   })
 
   // paperminder snapshots, signed over "<ts>.<payload>"
