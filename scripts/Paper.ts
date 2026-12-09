@@ -211,6 +211,8 @@ export const renderDaily = (p: PaperRec, now = Date.now(), evening = false): str
   }
   if (p.metrics['build.ok'] === 0) lines.push('⚠️ the last build failed')
   if (p.metrics['github.ci'] === 0) lines.push('❌ CI failing')
+  const streak = progressStreak(p, new Date(now).toISOString().slice(0, 10))
+  if (streak >= 2) lines.push(`🔥 ${streak}-day progress streak`)
   if (p.milestones?.length) lines.push(`🎯 today: ${p.milestones.join(' · ')}`)
   if (p.source === 'metered' && p.updated && now - p.updated > STALE_MS) lines.push(`⚠️ no paperminder snapshot for ${formatDuration(now - p.updated)}`)
   if (left <= DAY_MS && left > 0) lines.push(`Due ${formatDuration(left)} from now. You've got this!`)
@@ -246,6 +248,8 @@ export const renderStats = (p: PaperRec, days: number, now = Date.now(), tz = 'U
   }
   const active = rows.filter(([, v]) => (v.commits ?? 0) > 0).length
   if (rows.some(([, v]) => v.commits !== undefined)) lines.push(`🔥 commits on ${active} of ${rows.length} days`)
+  const streak = progressStreak(p, dayKey(now, tz))
+  if (streak) lines.push(`📈 ${streak}-day progress streak`)
   return lines.join('\n')
 }
 
@@ -274,6 +278,52 @@ export const withMeterValues = (p: PaperRec, values: Record<string, number>, goa
 
 export const describeMeter = (m: Meter): string =>
   m.source === 'github' ? `github ${m.repo}${m.path ? ` (${m.path})` : ''}` : `beeminder ${m.goal}`
+
+// meters where going up is progress
+const UP = new Set(['pages', 'words', 'sections.filled', 'citations', 'figures'])
+const STREAK_MILESTONES = [3, 7, 14, 30]
+
+const progressed = (a: Record<string, number> | undefined, b: Record<string, number>): boolean => {
+  if ((b.commits ?? 0) > 0 || (b['github.commits'] ?? 0) > 0) return true
+  if (!a) return false
+  return Object.entries(b).some(([k, v]) => a[k] !== undefined && (UP.has(k) ? v > a[k] : DOWN.has(k) && !k.startsWith('build.') && v < a[k]))
+}
+
+const prevDay = (day: string): string => new Date(Date.parse(`${day}T12:00:00Z`) - DAY_MS).toISOString().slice(0, 10)
+
+// consecutive days with progress, up to today or yesterday
+export const progressStreak = (p: PaperRec, today: string): number => {
+  const days = Object.keys(p.history).sort()
+  let day = p.history[today] && progressed(p.history[days[days.indexOf(today) - 1] ?? ''], p.history[today]) ? today : prevDay(today)
+  let n = 0
+  while (p.history[day]) {
+    const i = days.indexOf(day)
+    if (!progressed(i > 0 ? p.history[days[i - 1]!] : undefined, p.history[day]!)) break
+    n++
+    const before = prevDay(day)
+    if (i > 0 && days[i - 1] !== before) break
+    day = before
+  }
+  return n
+}
+
+// weekly recap lines for papers reminded in a room
+export const paperRecap = (papers: PaperRec[], since: number, now: number, tz: string): string | undefined => {
+  const from = dayKey(since, tz)
+  const lines = papers.filter(p => p.status === 'active').map(p => {
+    const days = Object.keys(p.history).sort()
+    const base = p.history[days.find(d => d >= from) ?? ''] ?? {}
+    const changes = ['pages', 'sections.filled', 'words', 'todos', 'agda.sorry'].flatMap(m => {
+      const a = base[m]
+      const b = p.metrics[m]
+      return a !== undefined && b !== undefined && a !== b ? [`${labelOf(m)} ${num(a)} → ${num(b)}`] : []
+    })
+    const dl = deadlineOf(p)
+    const streak = progressStreak(p, dayKey(now, tz))
+    return `${header(p)}: ${changes.join(', ') || 'no change'}${dl !== undefined && dl > now ? `, ${countdown(dl, now)} to go` : ''}${streak >= 3 ? ` 🔥 ${streak}-day streak` : ''}`
+  })
+  return lines.length ? `📄 Papers this week:\n${lines.map(l => `  ${l}`).join('\n')}` : undefined
+}
 
 export const sign = (secret: string, ts: string, payload: string): string =>
   createHmac('sha256', secret).update(`${ts}.${payload}`).digest('hex')
@@ -367,6 +417,12 @@ export const celebrations = (prev: PaperRec | undefined, next: PaperRec): string
   const total = next.metrics['sections.total'] ?? 0
   if (total > 0 && next.metrics['sections.filled'] === total && prev.metrics['sections.filled'] !== total) out.push(`✍️ Every section of ${header(next)} has a draft!`)
   if (prev.metrics['build.ok'] === 1 && next.metrics['build.ok'] === 0) out.push(`⚠️ ${header(next)} stopped building.`)
+  const today = Object.keys(next.history).sort().at(-1)
+  if (today) {
+    const a = progressStreak(prev, today)
+    const b = progressStreak(next, today)
+    if (b > a && STREAK_MILESTONES.includes(b)) out.push(`🔥 ${header(next)} is on a ${b}-day progress streak!`)
+  }
   return out
 }
 

@@ -12,6 +12,8 @@ import type { Robot } from 'hubot'
 
 import { formatDuration } from './lib/duration.ts'
 import { eventsSince } from './lib/eventLog.ts'
+import { paperRecap } from './Paper.ts'
+import type { PaperRec } from './Paper.ts'
 import type { LogEntry } from './lib/eventLog.ts'
 import { defineLines } from './lib/lines.ts'
 import { userForGithubLogin } from './lib/githubUsers.ts'
@@ -206,6 +208,13 @@ export const buildRecap = (robot: Robot, room: string, now = Date.now(), tz = de
   if (streaks.length) {
     sections.push(`🔥 Streaks going: ${streaks.map(s => `${mentionFor({ id: s.userId })} ${s.current}-${streakPeriod(s.kind)} ${streakLabel(s.kind)}`).join(', ')}.`)
   }
+
+  // papers with daily reminders in this room
+  const paperIds = new Set(((robot.brain.get('schedule:paper') as { data?: { paper?: string, room?: string } }[] | null) ?? [])
+    .filter(j => j.data?.room === room).map(j => j.data?.paper))
+  const papers = Object.values((robot.brain.get('paper:papers') as Record<string, PaperRec> | null) ?? {}).filter(p => paperIds.has(p.id))
+  const paperLines = paperRecap(papers, since, now, tz)
+  if (paperLines) sections.push(paperLines)
 
   if (sections.length === 0) return quietWeek({}, opts)
   return `📰 **Weekly recap**\n\n${[...sections, ...highlights].join('\n\n')}\n\n${closer({}, opts)}`

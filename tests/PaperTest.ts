@@ -6,7 +6,7 @@ import { setupRobot, collect, collectRooms, brainUser } from './helpers/setup.ts
 import type { TestRobot } from './helpers/setup.ts'
 import { discordMessage, runDueJobs, withEnv, withMessage } from './helpers/fakes.ts'
 
-import { bar, celebrations, fromSnapshot, meterKeys, renderDaily, renderPaper, renderStats, roadAt, sign, spark, verify } from '../scripts/Paper.ts'
+import { bar, celebrations, fromSnapshot, meterKeys, paperRecap, progressStreak, renderDaily, renderPaper, renderStats, roadAt, sign, spark, verify } from '../scripts/Paper.ts'
 import { sealToken } from '../scripts/lib/beeminder.ts'
 import type { PaperRec } from '../scripts/Paper.ts'
 import { policyFor } from '../scripts/lib/policy.ts'
@@ -114,6 +114,30 @@ describe('paper helpers', () => {
     assert.ok(next.goals.some(g => g.slug === 'g') && next.goals.some(g => g.slug === 'inc_pages'))
     assert.strictEqual(next.meters?.length, 2)
     assert.match(renderPaper(next), /❌ CI failing/)
+  })
+
+  it('counts progress streaks over consecutive days', () => {
+    const history = {
+      '2026-12-05': { pages: 1 }, '2026-12-06': { pages: 2 }, '2026-12-07': { pages: 2, commits: 1 },
+      '2026-12-08': { pages: 3, todos: 5 }, '2026-12-09': { pages: 3, todos: 4 }
+    }
+    assert.strictEqual(progressStreak(paper({ history }), '2026-12-09'), 4)
+    // today without progress yet counts from yesterday
+    assert.strictEqual(progressStreak(paper({ history: { ...history, '2026-12-10': { pages: 3, todos: 4 } } }), '2026-12-10'), 4)
+    // a gap breaks it
+    assert.strictEqual(progressStreak(paper({ history: { '2026-12-01': { pages: 1 }, '2026-12-07': { pages: 2 }, '2026-12-09': { pages: 3 } } }), '2026-12-09'), 1)
+    assert.strictEqual(progressStreak(paper({ history: {} }), '2026-12-09'), 0)
+    const prev = paper({ history: { '2026-12-06': { pages: 0 }, '2026-12-07': { pages: 1 }, '2026-12-08': { pages: 2 }, '2026-12-09': { pages: 2 } } })
+    const next = paper({ history: { ...prev.history, '2026-12-09': { pages: 3 } } })
+    assert.ok(celebrations(prev, next).some(l => /3-day progress streak/.test(l)))
+  })
+
+  it('sums up a week of papers for the recap', () => {
+    const now = Date.parse('2026-12-09T12:00:00Z')
+    const p = paper({ dates: { paper: now + 20 * DAY_MS }, history: { '2026-12-02': { pages: 2, todos: 44 }, '2026-12-09': { pages: 6, todos: 40 } } })
+    const text = paperRecap([p], now - 7 * DAY_MS, now, 'UTC')!
+    assert.match(text, /^📄 Papers this week:\n {2}\*\*Inception algebras\*\* \(LICS 2027\): pages 2 → 6, todos 44 → 40, 20d to go/)
+    assert.strictEqual(paperRecap([], now - 7 * DAY_MS, now, 'UTC'), undefined)
   })
 
   it('projects trends from history', () => {
