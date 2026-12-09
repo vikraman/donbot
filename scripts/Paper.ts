@@ -22,6 +22,7 @@
 // Notes:
 //   paperminder posts snapshots to /paperminder/snapshot, signed with PAPERMINDER_SECRET.
 //   GitHub and Beeminder meters refresh hourly. Beeminder meters need `bee link` first.
+//   Daily posts count focus sessions and tocks whose task names the paper, e.g. `tock on inc intro`.
 //
 // Configuration:
 //   PAPERMINDER_SECRET - Shared secret for paperminder snapshots. The endpoint is off without it.
@@ -33,11 +34,14 @@ import type { Robot, Response } from 'hubot'
 
 import { beeminderClient, openToken } from './lib/beeminder.ts'
 import { formatDuration } from './lib/duration.ts'
+import { eventsSince } from './lib/eventLog.ts'
+import type { LogEntry } from './lib/eventLog.ts'
 import { defineFeature } from './lib/features.ts'
 import { githubClient, parseRepo } from './lib/github.ts'
 import { required } from './lib/match.ts'
 import { canManage, MANAGE_ONLY } from './lib/permissions.ts'
 import { postToRoom } from './lib/rooms.ts'
+import { spaceOf } from './lib/spaces.ts'
 import { scheduler } from './lib/schedule.ts'
 import { ALL_DAYS, DAY_MS, HOUR_MS, dayKey, formatWhen, fromZoned, parseClock, zonedParts } from './lib/time.ts'
 import { defaultTz, tzNote, userTz } from './lib/timezone.ts'
@@ -101,6 +105,8 @@ export interface PaperRec {
   history: Record<string, Record<string, number>>
   updated?: number
   meters?: Meter[]
+  // focus sessions whose task mentions one of these count for the paper
+  keywords?: string[]
 }
 
 interface Remind {
@@ -325,6 +331,16 @@ export const paperRecap = (papers: PaperRec[], since: number, now: number, tz: s
   return lines.length ? `📄 Papers this week:\n${lines.map(l => `  ${l}`).join('\n')}` : undefined
 }
 
+export interface FocusLog { minutes: number, task?: string, tocks?: number }
+
+// focus minutes and tocks on tasks naming the paper
+export const focusFor = (p: PaperRec, entries: FocusLog[]): { minutes: number, tocks: number } => {
+  const words = [...new Set([p.id, ...(p.keywords ?? [])])].map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  const re = new RegExp(`\\b(${words.join('|')})\\b`, 'i')
+  const mine = entries.filter(e => e.task && re.test(e.task))
+  return { minutes: mine.reduce((n, e) => n + e.minutes, 0), tocks: mine.reduce((n, e) => n + (e.tocks ?? 0), 0) }
+}
+
 export const sign = (secret: string, ts: string, payload: string): string =>
   createHmac('sha256', secret).update(`${ts}.${payload}`).digest('hex')
 
@@ -349,6 +365,7 @@ interface Snapshot {
   goals?: { slug?: unknown, metric?: unknown, road?: unknown, target?: unknown }[]
   sections?: { title?: unknown, words?: unknown, todos?: unknown, filled?: unknown }[] | null
   milestones?: unknown[]
+  keywords?: unknown[]
   day?: unknown
   updated?: unknown
 }
@@ -393,6 +410,7 @@ export const fromSnapshot = (s: Snapshot, prev: PaperRec | undefined, now = Date
       return [...fresh, ...kept]
     })(),
     meters: prev?.meters,
+    keywords: Array.isArray(s.keywords) ? s.keywords.flatMap(k => str(k, 40) ?? []).slice(0, 10) : prev?.keywords,
     sections: Array.isArray(s.sections)
       ? s.sections.slice(0, 40).map(x => ({ title: str(x.title, 80) ?? '?', words: Number(x.words) || 0, todos: Number(x.todos) || 0, filled: x.filled === true }))
       : prev?.sections,
@@ -443,7 +461,9 @@ export default async (robot: Robot) => {
       if (p?.status === 'active' && dl !== undefined) await postToRoom(robot, job.data.room, `📌 ${header(p)}'s deadline has passed. \`${robot.name} paper done ${p.id}\` marks it submitted. Reminders are off.`, 'papers')
       return
     }
-    await postToRoom(robot, job.data.room, renderDaily(p, now, job.data.evening), 'papers')
+    const focus = focusFor(p, eventsSince<FocusLog & LogEntry>(robot, 'focus', now - DAY_MS, { space: spaceOf(robot, job.data.room) }))
+    const focusLine = focus.minutes ? `\n🎯 ${formatDuration(focus.minutes * 60_000)} of focus on it in the last day${focus.tocks ? ` (${num(focus.tocks)} tocks)` : ''}` : ''
+    await postToRoom(robot, job.data.room, renderDaily(p, now, job.data.evening) + focusLine, 'papers')
     // a second post in the last week
     if (!job.data.evening && dl !== undefined && dl - now <= LAST_WEEK_MS) {
       const z = zonedParts(now, job.tz)

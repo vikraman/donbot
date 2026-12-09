@@ -6,7 +6,7 @@ import { setupRobot, collect, collectRooms, brainUser } from './helpers/setup.ts
 import type { TestRobot } from './helpers/setup.ts'
 import { discordMessage, runDueJobs, withEnv, withMessage } from './helpers/fakes.ts'
 
-import { bar, celebrations, fromSnapshot, meterKeys, paperRecap, progressStreak, renderDaily, renderPaper, renderStats, roadAt, sign, spark, verify } from '../scripts/Paper.ts'
+import { bar, celebrations, focusFor, fromSnapshot, meterKeys, paperRecap, progressStreak, renderDaily, renderPaper, renderStats, roadAt, sign, spark, verify } from '../scripts/Paper.ts'
 import { sealToken } from '../scripts/lib/beeminder.ts'
 import type { PaperRec } from '../scripts/Paper.ts'
 import { policyFor } from '../scripts/lib/policy.ts'
@@ -130,6 +130,12 @@ describe('paper helpers', () => {
     const prev = paper({ history: { '2026-12-06': { pages: 0 }, '2026-12-07': { pages: 1 }, '2026-12-08': { pages: 2 }, '2026-12-09': { pages: 2 } } })
     const next = paper({ history: { ...prev.history, '2026-12-09': { pages: 3 } } })
     assert.ok(celebrations(prev, next).some(l => /3-day progress streak/.test(l)))
+  })
+
+  it('counts focus on tasks that name the paper', () => {
+    const p = paper({ keywords: ['inception', 'LICS'] })
+    const got = focusFor(p, [{ minutes: 45, task: 'inc intro', tocks: 1 }, { minutes: 20, task: 'Inception CPS' }, { minutes: 30, task: 'email' }, { minutes: 10 }, { minutes: 5, task: 'incomplete' }])
+    assert.deepStrictEqual(got, { minutes: 65, tocks: 1 })
   })
 
   it('sums up a week of papers for the recap', () => {
