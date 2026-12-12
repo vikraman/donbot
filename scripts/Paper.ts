@@ -623,7 +623,12 @@ export default async (robot: Robot) => {
 
   robot.respond(/paper (\S+)$/i, { id: 'papers.show' }, async res => {
     const id = required(res.match, 1).toLowerCase()
-    if (RESERVED.has(id)) return
+    if (id === 'list' || id === 'help') return
+    if (RESERVED.has(id)) {
+      const ids = Object.values(read()).filter(q => q.status !== 'archived').map(q => `\`${q.id}\``).join(', ')
+      await res.send(`\`${robot.name} paper ${id}\` needs a paper id${ids ? `: ${ids}` : ''}. \`${robot.name} help paper\` lists the commands.`)
+      return
+    }
     const p = await find(res, id)
     if (p) await res.send(renderPaper(p))
   })
