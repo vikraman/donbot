@@ -7,7 +7,7 @@ process.env.AGDA_SEARCH_MS ??= '5000'
 export const TEST_REDIS_URL = process.env.TEST_REDIS_URL || 'redis://localhost:6379'
 
 const probe = async (): Promise<string | false> => {
-  const c = createClient({ url: TEST_REDIS_URL, socket: { connectTimeout: 1000, reconnectStrategy: false } })
+  const c = createClient({ url: TEST_REDIS_URL, RESP: 2, socket: { connectTimeout: 1000, reconnectStrategy: false } })
   c.on('error', () => {})
   try {
     await c.connect()
