@@ -1,5 +1,5 @@
 // Description:
-//   A weekly recap of the channel: kudos, wins, focus time, standups, GitHub, chat activity and running streaks.
+//   A weekly recap of the channel: kudos, wins, focus time, standups, GitHub, markets, chat activity and running streaks.
 //
 // Commands:
 //   hubot recap - Posts the last 7 days' recap now.
@@ -17,6 +17,7 @@ import type { PaperRec } from './Paper.ts'
 import type { LogEntry } from './lib/eventLog.ts'
 import { defineLines } from './lib/lines.ts'
 import { userForGithubLogin } from './lib/githubUsers.ts'
+import { formatSigned, percent } from './lib/market.ts'
 import { mentionFor } from './lib/mention.ts'
 import { canManage, MANAGE_ONLY } from './lib/permissions.ts'
 import { postToRoom } from './lib/rooms.ts'
@@ -37,6 +38,7 @@ interface KudosEntry extends LogEntry { target: string, targetId?: string, reaso
 interface FocusEntry extends LogEntry { minutes: number }
 interface WinEntry extends LogEntry { text: string }
 interface GithubEntry extends LogEntry { repo: string, kind: string, item?: string, actor?: string, title?: string }
+interface MarketEntry extends LogEntry { id: number, question: string, outcome: string, odds?: number, topId?: string, topProfit?: number }
 interface HistoryEntry { ts: number, kind: string, authorId?: string }
 
 const closer = defineLines('recap.closer', {
@@ -184,6 +186,16 @@ export const buildRecap = (robot: Robot, room: string, now = Date.now(), tz = de
     if (parts.length) sections.push(`🐙 ${parts.join(', ')}${contributors.length ? `. Thanks ${contributors.join(', ')}!` : '.'}`)
   }
 
+  // a re-resolved market counts once, as it ended up
+  const markets = [...new Map(eventsSince<MarketEntry>(robot, 'market', since, room).map(m => [m.id, m])).values()]
+  if (markets.length) {
+    const best = markets.filter(m => m.topId).sort((a, b) => (b.topProfit ?? 0) - (a.topProfit ?? 0))[0]
+    const upset = markets.filter(m => m.odds !== undefined && m.odds <= 0.2).sort((a, b) => a.odds! - b.odds!)[0]
+    const lines = [`🔮 ${plural(markets.length, 'market')} resolved${best ? `, biggest win ${mentionFor({ id: best.topId })} ${formatSigned(best.topProfit ?? 0)} on #${best.id}` : ''}.`]
+    if (upset) lines.push(`  Upset of the week: #${upset.id} "${upset.question}" came in ${upset.outcome} at ${percent(upset.odds!)}.`)
+    sections.push(lines.join('\n'))
+  }
+
   const history = robot.brain.get<HistoryEntry[]>(`history:${room}`)
   const messages = Array.isArray(history) ? history.filter(h => h.kind === 'user-message' && h.ts >= since) : []
   if (messages.length) {
@@ -198,6 +210,7 @@ export const buildRecap = (robot: Robot, room: string, now = Date.now(), tz = de
     ...focus.map(f => f.userId),
     ...standups.map(s => s.userId),
     ...messages.map(m => m.authorId),
+    ...markets.map(m => m.topId),
     ...github.map(g => g.actor && userForGithubLogin(robot, g.actor))
   ].filter((id): id is string => Boolean(id)))
   const streaks = [...active].flatMap(userId => STREAK_KINDS.map(kind => ({ userId, kind, current: getStreak(robot, spaceOf(robot, room), kind, userId, now)?.current ?? 0 })))

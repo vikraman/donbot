@@ -41,7 +41,9 @@ describe('Roles', () => {
       'win the deploy is done',
       'focus on why the build is red',
       'kudos bob for the fix that is great',
-      'pep talk bob is sad'
+      'pep talk bob is sad',
+      'market is it snowing?',
+      'bet 10 on the rain is real #1'
     ]) await ask(text)
     assert.deepStrictEqual(sent, [])
   })

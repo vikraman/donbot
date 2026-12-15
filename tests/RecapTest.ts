@@ -49,6 +49,12 @@ describe('Recap', () => {
       { ts: now - DAY, room: 'room', repo: 'a/b', kind: 'merged', actor: 'octo' },
       { ts: now - DAY, room: 'room', repo: 'a/b', kind: 'release', actor: 'octo' }
     ])
+    robot.brain.set('log:market', [
+      { ts: now - 2 * DAY, room: 'room', id: 4, question: 'rain?', outcome: 'YES', odds: 0.6, topId: 'u1', topProfit: 30 },
+      { ts: now - DAY, room: 'room', id: 4, question: 'rain?', outcome: 'NO', odds: 0.12, topId: 'u2', topProfit: 80 },
+      { ts: now - DAY, room: 'room', id: 5, question: 'ship?', outcome: 'N/A' },
+      { ts: now - DAY, room: 'other', id: 6, question: 'elsewhere?', outcome: 'YES', odds: 0.5 }
+    ])
     robot.brain.set('history:room', [
       { ts: now - DAY, kind: 'user-message', authorId: 'u2', id: '1' },
       { ts: now - DAY, kind: 'user-message', authorId: 'u2', id: '2' },
@@ -69,6 +75,9 @@ describe('Recap', () => {
       '📋 2 standup check-ins from 1 person.',
       '',
       '🐙 1 PR merged, 1 release. Thanks octo!',
+      '',
+      '🔮 2 markets resolved, biggest win <@u2> +D$80 on #4.',
+      '  Upset of the week: #4 "rain?" came in NO at 12%.',
       '',
       '💬 3 messages, most from <@u2>.',
       '',
