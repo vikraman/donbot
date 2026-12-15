@@ -100,8 +100,8 @@ describe('Market', () => {
     await say(robot, alice, 'market will it snow? resolves by the forecast')
     const sent = collect(robot)
     await say(robot, bob, 'bet 50 on yes #1', 'other-room')
-    assert.equal(sent[0], 'Bought 83.17 YES shares on #1 for D$50 (D$0.60 each).\nIf YES wins you get D$83.17, a D$33.17 profit. YES is now 70%, was 50%. Balance D$950.')
-    assert.match(sent[1]!, /^📈 #1 "will it snow\?": YES 50% → 70% after bob bet D\$50\./)
+    assert.equal(sent[0], 'Bought 83.17 YES shares on #1 for D$50 (D$0.60 each).\nIf YES wins you get D$83.17, a D$33.17 profit. Balance D$950.\nYES 50% → 70% ▁█')
+    assert.equal(sent[1], '📈 #1 "will it snow?": YES 50% → 70% ▁█ after bob bet D$50.')
     assert.equal(balance(robot, 'u2'), 950)
     await say(robot, bob, 'buy 5 no in #1')
     assert.match(sent[2]!, /^Bought .+ NO shares on #1 for D\$5/)
@@ -189,7 +189,7 @@ describe('Market', () => {
     await say(robot, bob, 'bet 50 on yes #1')
     const sent = collect(robot)
     await say(robot, bob, 'sell all #1')
-    assert.equal(sent[0], 'Sold 83.17 YES shares on #1 for D$50 (D$0.60 each). Now YES 50% · NO 50%. Balance D$1000.')
+    assert.equal(sent[0], 'Sold 83.17 YES shares on #1 for D$50 (D$0.60 each). Balance D$1000.\nYES 70% → 50% ▁█▁')
     await say(robot, bob, 'sell all #1')
     assert.equal(sent[1], "You don't hold anything on #1.")
   })
@@ -350,7 +350,7 @@ describe('Market', () => {
     await say(robot, bob, 'bet 50 on yes #1')
     const sent = collect(robot)
     await fireJobs(robot, Date.now() + 2 * 60 * 60 * 1000)
-    assert.match(sent[0]!, /^🔒 Market #1 "will it snow\?" closed at YES 70% · NO 30%\. <@u1>, `Dumbotheelephant resolve #1 <outcome\|n\/a>`/)
+    assert.match(sent[0]!, /^🔒 Market #1 "will it snow\?" closed at YES 70% ▁█ · NO 30%\. <@u1>, `Dumbotheelephant resolve #1 <outcome\|n\/a>`/)
     assert.equal(getMarket(store(robot), 1)!.status, 'closed')
     await say(robot, bob, 'bet 10 on yes #1')
     assert.equal(sent[1], 'Market #1 is closed, so no more trading.')
@@ -385,7 +385,7 @@ describe('Market', () => {
     await say(robot, alice, 'resolve #1 yes')
     const market = getMarket(store(robot), 1)!
     assert.equal(market.status, 'resolved')
-    assert.match(sent[1]!, /^✅ Market #1 "will it snow\?" resolved\. And the answer is \*\*YES\*\*\. \(It closed at \d+%\.\)\nPaid .+ to 1 person\. Biggest win: bob \+/)
+    assert.match(sent[1]!, /^✅ Market #1 "will it snow\?" resolved\. And the answer is \*\*YES\*\*\. \(It closed at \d+% [▁-█]+\.\)\nPaid .+ to 1 person\. Biggest win: bob \+/)
     const shares = market.holdings.u2!.shares[0]!
     assert.equal(balance(robot, 'u2'), Math.floor((900 + shares) * 100) / 100)
     assert.equal(balance(robot, 'u3'), 940)
@@ -446,8 +446,8 @@ describe('Market', () => {
     assert.equal(lines[0], '🔮 #1 will it snow?')
     assert.match(lines[1]!, /^by alice, closes /)
     assert.equal(lines[2], 'Resolves by the forecast')
-    assert.equal(lines[3], '`YES  70%` ▅▆')
-    assert.equal(lines[4], '`NO   30%` ▅▃')
+    assert.equal(lines[3], '`YES  70%` ▁█')
+    assert.equal(lines[4], '`NO   30%` █▁')
     assert.equal(lines[5], 'Volume D$50 from 1 trader.')
     assert.equal(lines[6], 'Top holders: bob 83.17 YES')
     assert.equal(lines[7], "You hold 83.17 YES, paid D$50. Worth D$57.95 at today's prices; pays D$83.17 if YES wins.")
@@ -464,7 +464,7 @@ describe('Market', () => {
     await say(robot, bob, 'markets')
     await say(robot, bob, 'markets resolved')
     await say(robot, bob, 'markets mine')
-    assert.match(sent[0]!, /^#2 next\? — lean \d+% · closes /)
+    assert.match(sent[0]!, /^#2 next\? — lean \d+% [▁-█]+ · closes /)
     assert.equal(sent[0]!.split('\n').length, 1)
     assert.equal(sent[1], '#1 will it snow? — YES 50% · → NO')
     assert.match(sent[2]!, /^#2 next\?/)
@@ -480,7 +480,7 @@ describe('Market', () => {
     await say(robot, bob, 'portfolio')
     await say(robot, alice, 'portfolio bob')
     assert.equal(sent[0], 'You have D$950 to spend, plus D$57.95 in one open market (`Dumbotheelephant portfolio`).')
-    assert.equal(sent[1], 'You have D$950 plus D$57.95 in one market.\n#1 will it snow? — 83.17 YES, worth D$57.95 (paid D$50)')
+    assert.equal(sent[1], 'You have D$950 plus D$57.95 in one market.\n#1 will it snow? ▁█ — 83.17 YES, worth D$57.95 (paid D$50)')
     assert.match(sent[2]!, /^bob has D\$950 plus/)
   })
 
@@ -693,9 +693,19 @@ describe('forecastOf', () => {
 })
 
 describe('sparkline', () => {
-  it('should use an absolute scale and sample long histories', () => {
+  it('should scale to the range and sample long histories', () => {
     assert.equal(sparkline([0, 0.5, 0.99, 1]), '▁▅██')
     assert.equal(sparkline(Array.from({ length: 100 }, (_, i) => i / 100), 4), '▁▃▆█')
     assert.equal(sparkline([]), '')
+  })
+
+  it('should show small moves, but not blow up tiny ones', () => {
+    assert.equal(sparkline([0.5, 0.61]), '▃▆')
+    assert.equal(sparkline([0.5, 0.39]), '▆▃')
+    assert.equal(sparkline([0.5, 0.5]), '▅▅')
+    assert.equal(sparkline([0.5, 0.51]), '▄▅')
+    // windows stay inside 0..1
+    assert.equal(sparkline([0.98, 1]), '██')
+    assert.equal(sparkline([0, 0.02]), '▁▁')
   })
 })

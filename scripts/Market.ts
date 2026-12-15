@@ -89,6 +89,8 @@ const NAG_AFTER = [DAY_MS, 3 * DAY_MS]
 const VOID_AFTER_MS = 14 * DAY_MS
 const MIN_CALIBRATED = 3
 const MAX_LISTED = 15
+const TREND_WIDTH = 12
+const SUMMARY_WIDTH = 6
 const SHOWN_TRADES = 15
 const MAX_NAME = 16
 const ORACLE_RECHECK_MS = 30 * MINUTE_MS
@@ -139,9 +141,20 @@ const traderCount = (market: Market): string => {
   return n === 1 ? '1 trader' : `${n} traders`
 }
 
+// a price move and its history, one short line
+const trend = (market: Market, i: number, before: number): string =>
+  `${market.options[i]} ${percent(before)} → ${percent(pricesOf(market)[i]!)} ${spark(market, i)}`
+
+// an outcome's price history
+const spark = (market: Market, i: number, width = TREND_WIDTH): string => sparkline(market.history.map(h => h.p[i]!), width)
+
+// sparks once there's history
 const priceSummary = (market: Market): string => {
   const p = pricesOf(market)
-  return market.options.map((o, i) => `${o} ${percent(p[i]!)}`).join(' · ')
+  const width = market.options.length > 2 ? SUMMARY_WIDTH : TREND_WIDTH
+  // no is yes upside down
+  const sparked = (i: number): boolean => market.history.length > 1 && !(isBinary(market) && i === 1)
+  return market.options.map((o, i) => `${o} ${percent(p[i]!)}${sparked(i) ? ` ${spark(market, i, width)}` : ''}`).join(' · ')
 }
 
 export default async (robot: Robot) => {
@@ -278,7 +291,7 @@ export default async (robot: Robot) => {
       ? `Paid ${formatMoney(total)} to ${paid.length === 1 ? '1 person' : `${paid.length} people`}.${top ? ` Biggest win: ${nameIn(market.space, top[0])} ${formatSigned(top[1])}.` : ''}`
       : 'Nobody held the winning side.'
     const bonus = settlement.creatorBonus ? `\n${nameIn(market.space, market.creatorId)} gets ${formatMoney(settlement.creatorBonus)} for drawing ${traderCount(market)}.` : ''
-    return `✅ Market ${head} resolved. ${line} (It closed at ${percent(odds)}.)\n${payout}${bonus}`
+    return `✅ Market ${head} resolved. ${line} (It closed at ${percent(odds)} ${spark(market, outcome)}.)\n${payout}${bonus}`
   }
 
   // markets live in servers; each server has its own
@@ -504,7 +517,8 @@ export default async (robot: Robot) => {
     const sorted = filter === 'open' ? [...markets].sort((a, b) => a.closesAt - b.closesAt) : [...markets].reverse()
     const lines = sorted.slice(0, MAX_LISTED).map(m => {
       const p = pricesOf(m)
-      const lead = isBinary(m) ? `YES ${percent(p[0]!)}` : (() => { const i = p.indexOf(Math.max(...p)); return `${m.options[i]} ${percent(p[i]!)}` })()
+      const i = isBinary(m) ? 0 : p.indexOf(Math.max(...p))
+      const lead = `${m.options[i]} ${percent(p[i]!)}${m.history.length > 1 ? ` ${spark(m, i)}` : ''}`
       const tail = m.status === 'resolved' ? `→ ${label(m, m.outcome!)}` : m.status === 'closed' ? 'closed' : `closes ${formatWhen(m.closesAt, tz)}`
       return `#${m.id} ${m.question} — ${lead} · ${tail}`
     })
@@ -553,10 +567,11 @@ export default async (robot: Robot) => {
     const payout = floorCents(shares)
     await res.send([
       `Bought ${formatShares(shares)} ${name} shares on #${market.id} for ${formatMoney(amount)} (${formatPrice(amount, shares)} each).`,
-      `If ${name} wins you get ${formatMoney(payout)}, a ${formatMoney(payout - amount)} profit. ${name} is now ${percent(after[outcome]!)}, was ${percent(before[outcome]!)}. Balance ${formatMoney(cents(account.balance - amount))}.`
+      `If ${name} wins you get ${formatMoney(payout)}, a ${formatMoney(payout - amount)} profit. Balance ${formatMoney(cents(account.balance - amount))}.`,
+      trend(next, outcome, before[outcome]!)
     ].join('\n'))
     if (Math.abs(after[outcome]! - before[outcome]!) >= BIG_MOVE) {
-      await announce(next, `📈 #${market.id} "${market.question}": ${name} ${percent(before[outcome]!)} → ${percent(after[outcome]!)} after ${nameIn(market.space, userId)} bet ${formatMoney(amount)}.`, res.message.room)
+      await announce(next, `📈 #${market.id} "${market.question}": ${trend(next, outcome, before[outcome]!)} after ${nameIn(market.space, userId)} bet ${formatMoney(amount)}.`, res.message.room)
     }
   })
 
@@ -617,7 +632,8 @@ export default async (robot: Robot) => {
     credit(store, userId, total, now)
     const balance = getAccount(store, userId).balance
     const each = outcomes.length === 1 ? ` (${formatPrice(total, count)} each)` : ''
-    await res.send(`Sold ${sold.join(' and ')} shares on #${market.id} for ${formatMoney(total)}${each}. Now ${priceSummary(next)}. Balance ${formatMoney(balance)}.`)
+    const moved = outcomes.length === 1 ? trend(next, outcomes[0]!, pricesOf(market)[outcomes[0]!]!) : `Now ${priceSummary(next)}.`
+    await res.send(`Sold ${sold.join(' and ')} shares on #${market.id} for ${formatMoney(total)}${each}. Balance ${formatMoney(balance)}.\n${moved}`)
   })
 
   // trade-shaped but missing the market or the outcome
@@ -783,7 +799,8 @@ export default async (robot: Robot) => {
       const value = positionValue(m, h)
       worth += value
       const held = h.shares.flatMap((s, i) => s >= 0.05 ? [`${formatShares(s)} ${m.options[i]}`] : [])
-      return `#${m.id} ${m.question} — ${held.join(', ')}, worth ${formatMoney(value)} (paid ${formatMoney(h.spent)})`
+      const top = h.shares.indexOf(Math.max(...h.shares))
+      return `#${m.id} ${m.question} ${spark(m, top)} — ${held.join(', ')}, worth ${formatMoney(value)} (paid ${formatMoney(h.spent)})`
     })
     const who = self ? 'You have' : `${nameIn(store.space, user.id)} has`
     const head = `${who} ${formatMoney(account.balance)}${positions.length ? ` plus ${formatMoney(worth)} in ${positions.length === 1 ? 'one market' : `${positions.length} markets`}` : ', no open positions'}.`

@@ -352,13 +352,20 @@ export const positionValue = (market: Market, holding: Holding): number => {
 
 const BARS = '▁▂▃▄▅▆▇█'
 
-// absolute scale, so 50% always sits mid-height
+// narrowest window, so small moves stay small
+const MIN_SPAN = 0.25
+
+// scaled to its own range, centred and kept inside 0..1
 export const sparkline = (values: number[], width = 16): string => {
   if (values.length === 0) return ''
   const picked = values.length <= width
     ? values
     : Array.from({ length: width }, (_, i) => values[Math.round(i * (values.length - 1) / (width - 1))]!)
-  return picked.map(v => BARS[Math.min(BARS.length - 1, Math.max(0, Math.floor(v * BARS.length)))]).join('')
+  const min = Math.min(...picked)
+  const max = Math.max(...picked)
+  const span = Math.max(max - min, MIN_SPAN)
+  const lo = Math.min(Math.max(0, (min + max - span) / 2), 1 - span)
+  return picked.map(v => BARS[Math.min(BARS.length - 1, Math.max(0, Math.floor((v - lo) / span * BARS.length)))]).join('')
 }
 
 // sum of squared errors, 0 is perfect
