@@ -28,7 +28,7 @@ export interface Item {
 }
 
 export const STYLES = ['ortho', 'poly', 'plain', 'dots', 'routes', 'legend', 'vtext'] as const
-export const GLOBALS = ['ascii', 'agda', 'row', 'info', 'logo', 'indent', 'chords', 'wrap', 'legend'] as const
+export const GLOBALS = ['ascii', 'agda', 'row', 'info', 'logo', 'svg', 'png', 'indent', 'chords', 'wrap', 'legend'] as const
 
 export interface Options {
   ascii: boolean
@@ -36,6 +36,8 @@ export interface Options {
   row: boolean
   info: boolean
   logo: boolean
+  svg: boolean
+  png: boolean
   indent: number
   chords: number
   wrap: number
@@ -44,7 +46,7 @@ export interface Options {
   styles: string[]
 }
 
-export const defaults = (): Options => ({ ascii: false, agda: false, row: false, info: false, logo: false, indent: 0, chords: 3, wrap: 32, legend: 0, styles: [] })
+export const defaults = (): Options => ({ ascii: false, agda: false, row: false, info: false, logo: false, svg: false, png: false, indent: 0, chords: 3, wrap: 32, legend: 0, styles: [] })
 
 // names
 
@@ -357,7 +359,7 @@ export const applyOption = (atom: string, opts: Options, styles: string[]): void
     } else fail('option', { name: `${name}=${n}`, options: known })
     return
   }
-  if (name === 'ascii' || name === 'agda' || name === 'row' || name === 'info' || name === 'logo') opts[name] = true
+  if (name === 'ascii' || name === 'agda' || name === 'row' || name === 'info' || name === 'logo' || name === 'svg' || name === 'png') opts[name] = true
   else if ((STYLES as readonly string[]).includes(name)) styles.push(name)
   else fail('option', { name, options: known })
 }

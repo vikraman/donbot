@@ -95,6 +95,23 @@ describe('Poly', () => {
     assert.match(sent[0]!, /Hexagon ⬡ \(3\+3\)/)
   })
 
+  it('makes images outside the web', async () => {
+    const { sent, ask } = chat(state)
+    await ask('poly Square :png')
+    await settle()
+    assert.equal(sent.length, 1)
+    assert.match(sent[0]!, /couldn't attach/)
+  })
+
+  it('sends text instead of images on the web', async () => {
+    const { sent, ask } = chat(state, { room: 'web:abc', id: 'web:abc' })
+    await ask('poly Square :svg')
+    await settle()
+    assert.equal(sent.length, 1)
+    assert.match(sent[0]!, /only work on Discord/)
+    assert.match(sent[0]!, /b₁ ──q₁──→ c₂/)
+  })
+
   it('asks for a name', async () => {
     const { sent, ask } = chat(state)
     await ask('poly')

@@ -1,6 +1,7 @@
 // poly: pasting diagrams of polygons as text
 
 import { width } from '../text/width.ts'
+import { Grid } from '../turtle/grid.ts'
 import { Draw, type Drawn, type PieceSpec } from './draw.ts'
 import { ASCII, DiagramError, ERRORS, fail, UNICODE, type Glyphs } from './labels.ts'
 import { identity, mirror, polygon, rotation, Scene, type Label, type Polygon } from './model.ts'
@@ -156,6 +157,8 @@ export interface PolyResult {
   blocks: string[][]
   // logo programs, with :logo
   logos: string[]
+  // cell pictures for images, with :svg or :png
+  grids: Grid[]
   errors: string[]
   opts: Options
 }
@@ -183,6 +186,7 @@ export const renderPoly = (input: string, base: Options = defaults()): PolyResul
   const by = new Map<string, string>()
   const blocks: string[][] = []
   const logos: string[] = []
+  const grids: Grid[] = []
   for (const items0 of parsed.pictures) {
     const name = items0.map(i => i.text).join(', ')
     try {
@@ -206,12 +210,23 @@ export const renderPoly = (input: string, base: Options = defaults()): PolyResul
       })
       blocks.push([...lines, ...legend.length ? ['', ...legend] : [], ...opts.info ? ['', ...notes] : []])
       if (opts.logo) logos.push(done.map(d => d.sheet.t.toLogo()).join('\n\n'))
+      if (opts.svg || opts.png) {
+        let g = Grid.of(done[0]!.sheet.t)
+        if (done.length > 1) {
+          const gs = done.map(d => Grid.of(d.sheet.t))
+          const h = Math.max(...gs.map(x => x.rows))
+          const arrow = Grid.text([draw.g.maps])
+          g = Grid.row([gs[0]!, arrow, gs[1]!], 3, [Math.floor((h - gs[0]!.rows) / 2), Math.floor(h / 2), Math.floor((h - gs[1]!.rows) / 2)])
+        }
+        const below = [...legend.length ? ['', ...legend] : [], ...opts.info ? ['', ...notes] : []]
+        grids.push(below.length ? Grid.column([g, Grid.text(below)], 0) : g)
+      }
     } catch (e) {
       if (!(e instanceof DiagramError)) throw e
       errors.push(`${name}: ${e.message}`)
     }
   }
-  return { blocks, logos, errors, opts }
+  return { blocks, logos, grids, errors, opts }
 }
 
 // the whole text, as the cli prints it
@@ -220,3 +235,6 @@ export const formatPoly = (r: PolyResult): string => {
   if (r.opts.row) return emit(sideBySide(r.blocks), r.opts.agda, r.opts.indent)
   return r.blocks.map(b => emit(b, r.opts.agda, r.opts.indent)).join('\n\n')
 }
+
+// the whole picture, for images
+export const polyGrid = (r: PolyResult): Grid => r.opts.row ? Grid.row(r.grids, 5) : Grid.column(r.grids, 1)

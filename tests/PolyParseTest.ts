@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 
 import { fc } from './helpers/arb.ts'
 import { atoms, groupLabels, parsePoly, toLabel } from '../scripts/lib/poly/parse.ts'
-import { formatPoly, renderPoly } from '../scripts/lib/poly/index.ts'
+import { formatPoly, polyGrid, renderPoly } from '../scripts/lib/poly/index.ts'
+import { Grid } from '../scripts/lib/turtle/grid.ts'
 import { runLogo } from '../scripts/lib/turtle/logo.ts'
 import { Turtle } from '../scripts/lib/turtle/turtle.ts'
 
@@ -124,6 +125,15 @@ describe('poly logo', () => {
       assert.deepEqual(turtle.renderText({ mode: 'cells' }), picture)
     })
   }
+
+  it('draws the same grid as its image', () => {
+    for (const name of ['Square', 'Hexagon.2Square', 'Hexagon :ascii']) {
+      const turtle = new Turtle()
+      turtle.joins = false
+      runLogo(formatPoly(renderPoly(`${name} :logo`)), { turtle })
+      assert.equal(Grid.of(turtle).svg(), polyGrid(renderPoly(`${name} :png`)).svg(), name)
+    }
+  })
 
   it('keeps α≔(text) together as a legend label', () => {
     assert.deepEqual(groupLabels('α≔(X a u) q'), [['α≔X a u', true], ['q', true]])

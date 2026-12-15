@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 // local poly cli
 
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 
-import { defaults, formatPoly, renderPoly } from '../scripts/lib/poly/index.ts'
+import sharp from 'sharp'
+
+import { defaults, formatPoly, polyGrid, renderPoly } from '../scripts/lib/poly/index.ts'
 import { POLY_HELP } from '../scripts/Poly.ts'
 
-const USAGE = `usage: poly [--agda] [--ascii] [--ortho] [--row] [--info] [--logo] [--indent N] [--chords N] [--wrap N] [--legend N] [name [labels] ...]
+const USAGE = `usage: poly [--agda] [--ascii] [--ortho] [--row] [--info] [--logo] [--svg out.svg] [--png out.png] [--indent N] [--chords N] [--wrap N] [--legend N] [name [labels] ...]
 names and labels as in donbot's poly command; with no names, reads one picture per line from stdin
 the :options below also work as words in the input, e.g. poly 'Square p q r s :agda'
 
@@ -32,6 +34,8 @@ const { values, positionals } = parseArgs({
     row: { type: 'boolean' },
     info: { type: 'boolean' },
     logo: { type: 'boolean' },
+    svg: { type: 'string' },
+    png: { type: 'string' },
     indent: { type: 'string' },
     chords: { type: 'string' },
     wrap: { type: 'string' },
@@ -53,6 +57,8 @@ const opts = {
   row: !!values.row,
   info: !!values.info,
   logo: !!values.logo,
+  svg: !!values.svg,
+  png: !!values.png,
   indent: int(values.indent, base.indent),
   chords: int(values.chords, base.chords, 1),
   wrap: int(values.wrap, base.wrap),
@@ -64,5 +70,9 @@ const opts = {
 const input = positionals.length ? positionals.join('\n') : readFileSync(0, 'utf8')
 const r = renderPoly(input, opts)
 for (const e of r.errors) console.error(`poly: ${e}`)
-if (r.blocks.length) console.log(formatPoly(r))
+if (r.blocks.length && (values.svg || values.png)) {
+  const svg = polyGrid(r).svg()
+  if (values.svg) writeFileSync(values.svg, svg)
+  if (values.png) writeFileSync(values.png, await sharp(Buffer.from(svg)).png().toBuffer())
+} else if (r.blocks.length) console.log(formatPoly(r))
 process.exit(r.errors.length ? 1 : 0)

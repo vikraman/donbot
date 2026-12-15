@@ -13,11 +13,12 @@
 //
 
 import type { Robot, Response } from 'hubot'
+import sharp from 'sharp'
 
 import { defineFeature } from './lib/features.ts'
 import { postFiles } from './lib/rooms.ts'
 import { isWebRoom } from './lib/web.ts'
-import { formatPoly, renderPoly } from './lib/poly/index.ts'
+import { formatPoly, polyGrid, renderPoly } from './lib/poly/index.ts'
 import { SHAPES } from './lib/poly/model.ts'
 import { width } from './lib/text/width.ts'
 
@@ -83,7 +84,8 @@ export const POLY_HELP: Record<string, string> = {
     '• `:agda` Agda comments (`-- …`), `:ascii` plain ASCII characters, `:indent=2` indent every line',
     '• `:row` all pictures in one row, `:info` say whether the edges cancel',
     '• `:wrap=20` wrap long side labels at 20 columns, `:legend=12` shorten labels over 12 columns, `:chords=2` dotted lines per pair',
-    '• `:logo` show the turtle program instead, which you can change and run with `turtle`',
+    '• `:png` or `:svg` send the pictures as an image',
+    '• `:logo` show the turtle program instead, which you can change and run with `turtle` (`turtle png :cells` draws it like `:png`)',
     'Big pictures come back as a .txt file.'
   ].join('\n')
 }
@@ -106,9 +108,21 @@ const reply = async (robot: Robot, res: Response, input: string): Promise<void> 
     await res.send(errors.join('\n') || 'poly: nothing to draw')
     return
   }
+  const room = res.message.room
+  if ((r.opts.svg || r.opts.png) && !r.opts.logo) {
+    if (!isWebRoom(room)) {
+      try {
+        const svg = polyGrid(r).svg()
+        const data = r.opts.svg ? new TextEncoder().encode(svg) : new Uint8Array(await sharp(Buffer.from(svg)).png().toBuffer())
+        await postFiles(robot, room, errors.join('\n'), [{ data, name: r.opts.svg ? 'poly.svg' : 'poly.png' }])
+        return
+      } catch (e) {
+        errors.push(`poly: couldn't make the image: ${e instanceof Error ? e.message : String(e)}`)
+      }
+    } else errors.push('poly: images only work on Discord, so here is the text version')
+  }
   const text = formatPoly(r)
   const wide = Math.max(...text.split('\n').map(width)) > MAX_COLS
-  const room = res.message.room
   if ((wide || text.length + errors.join('\n').length > MAX_CHARS) && !isWebRoom(room)) {
     const name = r.opts.logo ? 'poly.logo' : 'poly.txt'
     await postFiles(robot, room, [...errors, 'poly: the picture is big, so it is attached'].join('\n'), [{ data: new TextEncoder().encode(`${text}\n`), name }])
