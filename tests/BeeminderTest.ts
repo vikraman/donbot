@@ -513,6 +513,8 @@ describe('Beeminder', () => {
       await pollNow(robot)
       // quiet hours: waits for 8am
       assert.strictEqual(sent.length, 0)
+            // logged for markets right away, announced later
+      assert.deepStrictEqual(robot.brain.get<{ slug: string, deadline: number }[]>('log:beeminder')!.map(e => [e.slug, e.deadline]), [['pushups', TONIGHT]])
       const eight = Date.parse('2026-11-18T08:00:00Z')
       // rechecks in 30m, then the morning
       assert.strictEqual(jobs(robot)[0]!.at, TONIGHT + 7 * HOUR_MS + 40 * MINUTE_MS)
@@ -525,6 +527,7 @@ describe('Beeminder', () => {
       assert.deepStrictEqual(sent.map(s => s.text), ['🐝 💥 ada derailed on *pushups*. Dust off and go again.'])
       await pollNow(robot)
       assert.strictEqual(sent.length, 1)
+            assert.strictEqual(robot.brain.get<unknown[]>('log:beeminder')!.length, 1)
     })
 
     it('ignores an old derail datapoint', async () => {

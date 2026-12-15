@@ -7,7 +7,7 @@ import { DAY_MS } from './time.ts'
 export const LOG_RETENTION_MS = 60 * DAY_MS
 const MAX_ENTRIES = 2000
 
-export type LogKind = 'kudos' | 'win' | 'focus' | 'github' | 'standup'
+export type LogKind = 'kudos' | 'win' | 'focus' | 'github' | 'standup' | 'market' | 'beeminder'
 
 export interface LogEntry {
   ts: number

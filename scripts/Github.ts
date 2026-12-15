@@ -724,6 +724,8 @@ export default async (robot: Robot) => {
         await deliver(room, described.text)
         if (described.log) logEvent(robot, 'github', { room, repo: cursor.name, ...described.log })
       }
+      // pull request markets
+      if (described.log?.item === 'pr' && (described.log.kind === 'merged' || described.log.kind === 'closed')) robot.emit('market:check', 'pr')
       sent++
     }
     return sent

@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
 
 import { formatDuration } from './duration.ts'
+import type { LogEntry } from './eventLog.ts'
 import { formatWhen, fromZoned, MINUTE_MS, HOUR_MS, zonedParts } from './time.ts'
 
 const API = 'https://www.beeminder.com/api/v1'
@@ -138,6 +139,9 @@ export const createdMs = (point: Datapoint): number => {
 }
 
 // how often to look for the derail datapoint, and for how long
+// log:beeminder, one per confirmed derail
+export interface DerailEntry extends LogEntry { userId: string, slug: string, deadline: number }
+
 export const DERAIL_CHECK_MS = 30 * MINUTE_MS
 export const DERAIL_WAIT_MS = 24 * HOUR_MS
 

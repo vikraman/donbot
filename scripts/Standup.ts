@@ -355,6 +355,7 @@ export default async (robot: Robot) => {
     }
     const space = spaceOfRes(robot, res)
     logEvent(robot, 'standup', { room, space, userId })
+    robot.emit('market:check', 'standup', space)
     // by round week, so streaks survive week boundaries
     const streak = recordStreak(robot, space, 'standup', userId, round.startedAt)
     const missing = (['done', 'next'] as const).filter(s => !report[s]).map(s => s.toUpperCase())

@@ -241,6 +241,7 @@ export default async (robot: Robot) => {
     const weekMinutes = mine.reduce((n, e) => n + e.minutes, 0)
     const tocks = session.cycle?.tock ? Math.min(minutes / TOCK.work, 1) : undefined
     logEvent(robot, 'focus', { room: session.room, space, userId: session.userId, minutes, task: session.task, tocks })
+    robot.emit('market:check', 'focus', space)
     const extra: string[] = []
     const v = { ...vars(session), minutes }
     if (tocks && tocksToday < TOCK_DAY && tocksToday + tocks >= TOCK_DAY) extra.push(tockDayLine({ ...v, tocks: formatTocks(tocksToday + tocks) }, opts(session)))

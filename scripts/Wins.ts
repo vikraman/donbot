@@ -107,6 +107,7 @@ export default async (robot: Robot) => {
     const userId = res.message.user.id
     const store = storeOf(robot, res)
     logEvent(robot, 'win', { room: res.message.room, space: store.space, userId, text })
+    robot.emit('market:check', 'wins', store.space)
     const streak = recordStreak(robot, store.space, 'win', userId)
     const tz = userTz(robot, userId)
     const opts = { room: res.message.room, tz }

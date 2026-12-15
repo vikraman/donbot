@@ -30,8 +30,9 @@ import {
   DERAIL_WAIT_MS, dueZenoStep, goalUrl, isQuiet, loseMs, needText, nextPollAt, openToken, parseQuiet, quietEnd,
   sealToken, timeLeft, TOKEN_RE, touchedMs, ZENO_FLOOR_MS
 } from './lib/beeminder.ts'
-import type { Color, Goal } from './lib/beeminder.ts'
+import type { Color, DerailEntry, Goal } from './lib/beeminder.ts'
 import { entriesWithPrefix } from './lib/brainScan.ts'
+import { eventsSince, logEvent } from './lib/eventLog.ts'
 import { defineLines } from './lib/lines.ts'
 import { required } from './lib/match.ts'
 import { mentionFor } from './lib/mention.ts'
@@ -202,6 +203,12 @@ export default async (robot: Robot) => {
     return (res?.body ?? []).some(d => DERAIL_COMMENT.test(d.comment ?? '') && createdMs(d) >= deadline - HOUR_MS)
   }
 
+  // for markets; a derail held overnight is confirmed twice
+  const recordDerail = (userId: string, slug: string, deadline: number) => {
+    const seen = eventsSince<DerailEntry>(robot, 'beeminder', deadline - DAY_MS).some(e => e.userId === userId && e.slug === slug && e.deadline === deadline)
+    if (!seen) logEvent(robot, 'beeminder', { userId, slug, deadline })
+  }
+
   const poll = async (userId: string) => {
     const client = clientFor(userId)
     const username = usernameOf(userId)
@@ -252,6 +259,7 @@ export default async (robot: Robot) => {
       const rescued = deadline !== undefined && lose > deadline && touched !== undefined && touched > (prev.at ?? 0) && touched <= deadline
       if (deadline !== undefined && !rescued) {
         const confirmed = await derailConfirmed(userId, goal, deadline)
+        if (confirmed) recordDerail(userId, goal.slug, deadline)
         if (confirmed && !quietNow) {
           text = derail(vars, opts)
         } else if (confirmed) {
@@ -285,6 +293,7 @@ export default async (robot: Robot) => {
     const pending = Object.values(snaps).some(s => s.derailFor !== undefined)
     const soon = Math.min(next, pending ? now + DERAIL_CHECK_MS : Infinity, held && wakeAt !== undefined ? wakeAt : Infinity)
     schedule(userId, soon)
+    robot.emit('market:check', 'bee')
   }
 
   const goalLine = (goal: Goal, tz: string): string =>
