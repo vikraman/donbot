@@ -47,10 +47,12 @@ plan() {
   echo "matrix=$(jq -c 'map(select(.build))' <<< "$all")"
 }
 
-# dir repo [ref], the default branch without a ref
+# dir repo [ref], fetched into a dir that may hold _build
 clone() {
-  git clone --quiet --filter=blob:none "https://github.com/$2" "$1"
-  [ -z "${3:-}" ] || git -C "$1" checkout --quiet "$3"
+  git init --quiet "$1"
+  git -C "$1" remote add origin "https://github.com/$2"
+  git -C "$1" fetch --quiet --filter=blob:none origin "${3:-HEAD}"
+  git -C "$1" checkout --quiet FETCH_HEAD
 }
 
 # writes <name>.ndjson.gz
