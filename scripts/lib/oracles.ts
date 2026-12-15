@@ -8,7 +8,7 @@ import { githubClient } from './github.ts'
 import type { Market } from './market.ts'
 import { plain } from './markdown.ts'
 import { findUser } from './mention.ts'
-import type { SpaceId } from './spaces.ts'
+import { membersOf, type SpaceId } from './spaces.ts'
 
 export type Verdict = 'yes' | 'no' | undefined
 
@@ -51,11 +51,19 @@ const threshold = (reached: boolean, market: Market, now: number): Verdict =>
 
 interface Snap { at?: number, derailFor?: number }
 
+// a member's linked beeminder username
+const beeOwner = (robot: Robot, space: SpaceId, who: string): { id: string, name?: string } | undefined => {
+  const lower = who.replace(/^@/, '').toLowerCase()
+  const found = Object.entries(membersOf(robot, space)).find(([id]) => robot.brain.get<string>(`bee:user:${id}`)?.toLowerCase() === lower)
+  return found && { id: found[0], name: found[1].name }
+}
+
 const bee: OracleSpec = {
   kind: 'bee',
   pattern: /^bee\s+(<@!?\d+>|@?[\w.-]+)\s+([\w-]+)$/i,
   create: async (robot, match, ctx) => {
-    const user = findUser(robot, ctx.space, match[1]!)
+    const found = findUser(robot, ctx.space, match[1]!)
+    const user = typeof found === 'string' ? beeOwner(robot, ctx.space, match[1]!) ?? found : found
     if (typeof user === 'string') return user
     const slug = match[2]!.toLowerCase()
     if (!robot.brain.get(`bee:token:${user.id}`)) return `${nameOf(user)} hasn't linked Beeminder.`

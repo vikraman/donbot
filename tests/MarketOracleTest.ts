@@ -241,6 +241,15 @@ describe('Market oracles', () => {
       assert.equal(getMarket(store(robot), 1)!.question, 'Will alice stay on track on *pushups*?')
     })
 
+    it('should find the subject by beeminder username', async () => {
+      const { robot } = state
+      const { bob } = users(robot)
+      link(robot)
+      robot.brain.set('bee:user:u1', 'AliceBee')
+      await say(robot, bob, 'market bee alicebee pushups')
+      assert.equal(getMarket(store(robot), 1)!.question, 'Will alice stay on track on *pushups*?')
+    })
+
     it('should settle no on a derail', async () => {
       const { robot } = state
       const { bob } = users(robot)
