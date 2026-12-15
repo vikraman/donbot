@@ -1,6 +1,6 @@
 import type { Market } from './market.ts'
-import { MAX_TRADES, pricesOf } from './market.ts'
-import { DAY_MS, HOUR_MS, fromZoned, zonedParts } from './time.ts'
+import { MAX_TRADES, floorCents, pricesOf } from './market.ts'
+import { DAY_MS, HOUR_MS, MINUTE_MS, fromZoned, zonedParts } from './time.ts'
 
 // dark surface, validated categorical steps
 const SURFACE = '#191919'
@@ -30,7 +30,7 @@ const clip = (text: string, max: number): string => text.length > max ? `${text.
 
 const pad2 = (n: number): string => String(n).padStart(2, '0')
 
-const STEPS = [HOUR_MS, 2 * HOUR_MS, 3 * HOUR_MS, 6 * HOUR_MS, 12 * HOUR_MS, DAY_MS, 2 * DAY_MS, 7 * DAY_MS, 14 * DAY_MS, 30 * DAY_MS]
+const STEPS = [10 * MINUTE_MS, 15 * MINUTE_MS, 30 * MINUTE_MS, HOUR_MS, 2 * HOUR_MS, 3 * HOUR_MS, 6 * HOUR_MS, 12 * HOUR_MS, DAY_MS, 2 * DAY_MS, 7 * DAY_MS, 14 * DAY_MS, 30 * DAY_MS]
 const MAX_TICKS = 6
 
 // round hours or local midnights, at most six
@@ -177,7 +177,7 @@ export const tradeRows = (market: Market, nameOf: (id: string) => string, tz: st
     const before = k > 0 ? trades[k - 1]!.p : opening
     const option = clip(rawText(market.options[t.outcome]!), MAX_LABEL)
     const move = `${before ? `${Math.round(before[t.outcome]! * 100)}% → ` : ''}${Math.round(t.p[t.outcome]! * 100)}%`
-    return [stamp(t.ts, tz), nameOf(t.userId), t.amount >= 0 ? 'bought' : 'sold', Math.abs(t.shares).toFixed(2), option, `D$${Math.abs(t.amount).toFixed(2)}`, move]
+    return [stamp(t.ts, tz), nameOf(t.userId), t.amount >= 0 ? 'bought' : 'sold', floorCents(Math.abs(t.shares)).toFixed(2), option, `D$${Math.abs(t.amount).toFixed(2)}`, move]
   })
   const widths = rows.reduce((w, r) => r.map((c, i) => Math.max(w[i] ?? 0, c.length)), [] as number[])
   // numbers right-aligned

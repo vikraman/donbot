@@ -56,8 +56,8 @@ describe('tradeRows', () => {
   it('aligns trades, oldest first, with the price before and after', () => {
     const rows = tradeRows(binary(), id => ({ u2: 'bob', u3: 'carol' })[id] ?? id, 'UTC')
     assert.deepEqual(rows.map(r => r.replace(/\s+/g, ' ')), [
-      'Dec 08 12:00 bob bought 16.64 YES D$10.00 50% → 70%',
-      'Dec 08 18:00 carol bought 30.88 NO D$15.00 30% → 67%',
+      'Dec 08 12:00 bob bought 16.63 YES D$10.00 50% → 70%',
+      'Dec 08 18:00 carol bought 30.87 NO D$15.00 30% → 67%',
       'Dec 09 05:00 bob sold 5.00 YES D$1.51 33% → 28%'
     ])
     // amounts right-aligned
