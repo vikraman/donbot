@@ -66,7 +66,7 @@ describe('Agda', { skip: noRedis }, () => {
   ]) {
     it(`finds ${top} for ${JSON.stringify(query)}`, async () => {
       const sent = await ask(`agda ${query}`)
-      assert.ok(sent[0]!.startsWith(`\`${top}\``), sent[0]!)
+      assert.ok(sent[0]!.startsWith(`\`${top}\``), sent[0])
     })
   }
 
@@ -153,11 +153,11 @@ describe('Agda', { skip: noRedis }, () => {
     // new goals
     await ask('agda ⊢ isSet A')
     const premise = await ask('agda 1')
-    assert.match(premise[0]!, /^`isProp→isSet`[\s\S]*\*\*Have\*\* `isSet A`\n\*\*Give\*\* `isProp→isSet \?0`\n`\?0 : isProp A`$/, premise[0]!)
+    assert.match(premise[0]!, /^`isProp→isSet`[\s\S]*\*\*Have\*\* `isSet A`\n\*\*Give\*\* `isProp→isSet \?0`\n`\?0 : isProp A`$/, premise[0])
     // bold part
     await ask('agda sym (p . q)')
     const inside = await ask('agda 1')
-    assert.match(inside[0]!, /\*\*Have\*\* `\(p : x [≡=] y\) → \(q : y [≡=] z\) →` \*\*`sym \(p ∙ q\)`\*\* `[≡=] \(sym q ∙ sym p\)`$/, inside[0]!)
+    assert.match(inside[0]!, /\*\*Have\*\* `\(p : x [≡=] y\) → \(q : y [≡=] z\) →` \*\*`sym \(p ∙ q\)`\*\* `[≡=] \(sym q ∙ sym p\)`$/, inside[0])
     // no explanation for names
     const name = await ask('agda symDistr')
     assert.ok(!name[0]!.includes('**Goal**'))
