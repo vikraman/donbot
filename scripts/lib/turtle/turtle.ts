@@ -270,7 +270,10 @@ export class Turtle {
     }
     for (const s of this.segs) { see(s.x1, s.y1); see(s.x2, s.y2) }
     for (const t of this.texts) see(t.x, t.y)
-    for (const op of this.ops) if (op.kind === 'head') see(op.x, op.y)
+    for (const op of this.ops) {
+      if (op.kind === 'head') see(op.x, op.y)
+      if (op.kind === 'plot') { see(op.c - 0.5, -op.r - 0.5); see(op.c + 0.5, -op.r + 0.5) }
+    }
     return x0 === Infinity ? [0, 0, 0, 0] : [x0, x1, y0, y1]
   }
 
@@ -342,6 +345,12 @@ export class Turtle {
       if (s.pen === 'double') out.push(`<line x1="${X(s.x1)}" y1="${Y(s.y1)}" x2="${X(s.x2)}" y2="${Y(s.y2)}" stroke="white" stroke-width="${s.size}"/>`)
     }
     for (const op of this.ops) {
+      if (op.kind === 'plot' && op.pen !== 'erase' && typeof op.pen === 'string') {
+        // one cell, edge to edge
+        const [dx, dy] = op.dir === 'h' ? [0.5, 0] : op.dir === 'v' ? [0, 0.5] : op.dir === 'rise' ? [0.5, 0.5] : [0.5, -0.5]
+        const dash = op.pen === 'dots' ? ' stroke-dasharray="2 4"' : ''
+        out.push(`<line x1="${X(op.c - dx)}" y1="${Y(-op.r - dy)}" x2="${X(op.c + dx)}" y2="${Y(-op.r + dy)}" stroke="black" stroke-width="${op.pen === 'double' ? 3 : 1.5}"${dash}/>`)
+      }
       if (op.kind === 'head') {
         const a = op.heading * Math.PI / 180
         const tip = (dx: number, dy: number) => `${X(op.x + (dx * Math.cos(a) + dy * Math.sin(a)) / k)},${Y(op.y + (-dx * Math.sin(a) + dy * Math.cos(a)) / k)}`
@@ -350,7 +359,7 @@ export class Turtle {
     }
     for (const t of this.texts) {
       const anchor = t.align === 'left' ? 'start' : t.align === 'right' ? 'end' : 'middle'
-      out.push(`<text x="${X(t.x)}" y="${Y(t.y)}" font-family="monospace" font-size="16" text-anchor="${anchor}" dominant-baseline="middle" fill="${esc(t.color)}">${esc(t.text)}</text>`)
+      out.push(`<text x="${X(t.x)}" y="${Y(t.y)}" font-family="monospace" font-size="16" text-anchor="${anchor}" dominant-baseline="middle" fill="${esc(t.color)}" stroke="white" stroke-width="4" paint-order="stroke">${esc(t.text)}</text>`)
     }
     out.push('</svg>')
     return out.join('\n')

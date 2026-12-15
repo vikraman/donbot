@@ -118,6 +118,12 @@ describe('logo', () => {
     assert.match(svg, /<text [^>]*>x<\/text>/)
   })
 
+  it('draws plotted cells in svg', () => {
+    const t = new Turtle()
+    t.plot(0, 0, 'v')
+    assert.match(t.svg(), /<line /)
+  })
+
   it('comes home after a square', () => {
     fc.assert(fc.property(fc.integer({ min: 1, max: 200 }), fc.integer({ min: 0, max: 359 }), (n, h) => {
       const t = runLogo(`seth ${h} repeat 4 [fd ${n} rt 90]`).turtle
