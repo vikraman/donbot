@@ -304,6 +304,45 @@ describe('Market', () => {
     assert.equal(store(robot).get('market:acct:u2'), null)
   })
 
+  it('should list trades, and attach them all', async () => {
+    const { robot } = state
+    const { alice, bob, carol } = users(robot)
+    await say(robot, alice, 'market will it snow? resolves by the forecast')
+    const sent = collect(robot)
+    await say(robot, alice, 'market #1 trades')
+    assert.equal(sent[0], 'No trades on #1 yet.')
+    for (let i = 0; i < 9; i++) {
+      await say(robot, bob, 'bet 5 on yes #1')
+      await say(robot, carol, 'bet 5 on no #1')
+    }
+    sent.length = 1
+    await say(robot, alice, 'market #1 trades')
+    const lines = sent[1]!.split('\n')
+    assert.match(lines[0]!, /^Last 15 of 18 trades on #1\. `Dumbotheelephant market #1 trades all` has the rest\.$/)
+    assert.equal(lines[1], '```')
+    assert.match(lines[2]!, /^\w{3} \d{2} \d{2}:\d{2} {2}carol {2}bought +[\d.]+ {2}NO +D\$5\.00 {2}\d+% → \d+%$/)
+    assert.equal(lines.length, 18)
+    await say(robot, alice, 'market #1 trades all')
+    assert.match(sent[2]!, /^All 18 trades on #1:/)
+  })
+
+  it('should draw a price chart as an image', async () => {
+    const { robot } = state
+    const { alice, bob } = users(robot)
+    const files: { name: string, data: Buffer }[] = []
+    const cache = (robot.adapter as unknown as { client: { channels: { cache: Map<string, Record<string, unknown>> } } }).client.channels.cache
+    cache.get('room')!.send = async (o: { files: { name: string, attachment: Buffer }[] }) => { files.push(...o.files.map(f => ({ name: f.name, data: f.attachment }))) }
+    await say(robot, alice, 'market will it snow? resolves by the forecast')
+    await say(robot, bob, 'bet 20 on yes #1')
+    await say(robot, alice, 'market #1 chart')
+    await tick(200)
+    await say(robot, alice, 'market #1 chart svg')
+    assert.deepEqual(files.map(f => f.name), ['market-1.png', 'market-1.svg'])
+    assert.deepEqual([...files[0]!.data.subarray(1, 4)].map(c => String.fromCharCode(c)).join(''), 'PNG')
+    assert.match(files[1]!.data.toString(), /<svg [^>]*>[\s\S]*#1 will it snow\?/)
+    assert.equal(getMarket(store(robot), 1)!.question, 'will it snow?')
+  })
+
   it('should close on schedule, stop trading and nag the creator', async () => {
     const { robot } = state
     const { alice, bob } = users(robot)

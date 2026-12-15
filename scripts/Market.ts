@@ -11,6 +11,8 @@
 //   hubot market help - Explains how shares, prices and payouts work.
 //   hubot markets [mine|closed|resolved] - Lists markets, open ones by default.
 //   hubot market #<id> - Shows a market's prices, price history, top holders and your position.
+//   hubot market #<id> trades [all] - Lists recent trades: who, which side, how much, and how the price moved. `all` attaches every one.
+//   hubot market #<id> chart [svg] - Draws the price history as an image.
 //   hubot bet <amount> on <outcome> #<id> - Buys shares of <outcome> (or: buy). Each share pays D$1 if it happens. Amounts take up to 2 decimals.
 //   hubot sell <shares|D$amount|all> <outcome> #<id> - Sells shares back at the current price: a number of shares, enough to raise D$amount, or `sell all #<id>` for everything you hold there.
 //   hubot close #<id> - Stops trading early (creator or a server admin).
@@ -33,17 +35,19 @@
 //
 
 import type { Robot, Response } from 'hubot'
+import sharp from 'sharp'
 
 import { logEvent } from './lib/eventLog.ts'
 import { defineFeature } from './lib/features.ts'
 import { defineLines } from './lib/lines.ts'
 import {
   YES_NO, allMarkets, balanceFloor, brier, buy, cents, credit, floorCents, forecastOf, formatMoney, formatPrice, formatShares,
-  formatSigned, getAccount, getMarket, hasAccount, hasTraded, subjectOf, creatorBonus, idleTax, interestRate, isBinary, ledger, matchOutcome, newMarket, nextMarketId, percent, positionValue, pricesOf, profits,
+  MAX_TRADES, formatSigned, getAccount, getMarket, hasAccount, hasTraded, subjectOf, creatorBonus, idleTax, interestRate, isBinary, ledger, matchOutcome, newMarket, nextMarketId, percent, positionValue, pricesOf, profits,
   everyMarket, marketLiquidity, positionsByUser, saveMarket, sell, settle, sparkline, startingBalance, tip, tipCap, tipsLeft
 } from './lib/market.ts'
 import type { Market, Outcome } from './lib/market.ts'
 import { proceedsFor, sharesToRaise } from './lib/lmsr.ts'
+import { chartSvg, tradeRows } from './lib/marketChart.ts'
 import { required } from './lib/match.ts'
 import { findUser, mentionFor } from './lib/mention.ts'
 import { MAX_ORACLE_MS, matchOracle, oracleFor } from './lib/oracles.ts'
@@ -51,7 +55,7 @@ import type { Verdict } from './lib/oracles.ts'
 import { plain } from './lib/markdown.ts'
 import { canManage as mayManage } from './lib/permissions.ts'
 import { policyFor, type RawLike } from './lib/policy.ts'
-import { postToRoom } from './lib/rooms.ts'
+import { postFiles, postToRoom } from './lib/rooms.ts'
 import { scheduler } from './lib/schedule.ts'
 import { membersOf, spaceOfScope, storeFor, type SpaceId, type SpaceStore } from './lib/spaces.ts'
 import { DAY_MS, HOUR_MS, MINUTE_MS, formatWhen } from './lib/time.ts'
@@ -85,6 +89,8 @@ const NAG_AFTER = [DAY_MS, 3 * DAY_MS]
 const VOID_AFTER_MS = 14 * DAY_MS
 const MIN_CALIBRATED = 3
 const MAX_LISTED = 15
+const SHOWN_TRADES = 15
+const MAX_NAME = 16
 const ORACLE_RECHECK_MS = 30 * MINUTE_MS
 // past the bee derail wait, with room for a poll
 const ORACLE_GIVE_UP_MS = 2 * DAY_MS + HOUR_MS
@@ -144,6 +150,12 @@ export default async (robot: Robot) => {
 
   // display name, no ping
   const nameIn = (space: SpaceId, id: string): string => plain(membersOf(robot, space)[id]?.name ?? robot.brain.data.users[id]?.name ?? 'someone')
+
+  // for code blocks, where escapes show
+  const rawName = (space: SpaceId, id: string): string => {
+    const name = membersOf(robot, space)[id]?.name ?? robot.brain.data.users[id]?.name ?? 'someone'
+    return name.length > MAX_NAME ? `${name.slice(0, MAX_NAME - 1)}…` : name
+  }
 
   const voidsOn = (market: Market): string => formatWhen(market.closesAt + VOID_AFTER_MS, userTz(robot, market.creatorId))
 
@@ -294,7 +306,7 @@ export default async (robot: Robot) => {
   const automatic = (market: Market): boolean => Boolean(market.oracle) && !market.oracleGaveUp
 
   // "market is down today" is Roles' business; a ? or resolves makes it a question
-  robot.respond(/market (?!#?\d+$|help$|leaderboard(?: \w+)?$|calibration$|(?:is|are|was|were) (?!.*(?:\?|\sresolves?\s)))(.+)$/i, { id: 'market.create' }, async res => {
+  robot.respond(/market (?!#?\d+(?:$|\s+(?:trades|chart|graph)\b)|help$|leaderboard(?: \w+)?$|calibration$|(?:is|are|was|were) (?!.*(?:\?|\sresolves?\s)))(.+)$/i, { id: 'market.create' }, async res => {
     const store = await guildStore(res)
     if (!store) return
     const userId = res.message.user.id
@@ -432,7 +444,47 @@ export default async (robot: Robot) => {
       const worth = market.status === 'resolved' ? '' : ` Worth ${formatMoney(positionValue(market, mine))} at today's prices; pays ${pays.join(', ')}.`
       lines.push(`You hold ${held.join(' and ')}, paid ${formatMoney(mine.spent)}.${worth}`)
     }
+    if (market.trades.length) lines.push(`\`${robot.name} market #${market.id} chart\` draws it, \`trades\` lists who traded.`)
     await res.send(lines.join('\n'))
+  })
+
+  robot.respond(/market #?(\d+) trades( all)?$/i, { id: 'market.trades' }, async res => {
+    const store = await guildStore(res)
+    if (!store) return
+    const market = await lookup(res, store, required(res.match, 1))
+    if (!market) return
+    const rows = tradeRows(market, id => rawName(store.space, id), userTz(robot, res.message.user.id))
+    if (rows.length === 0) {
+      await res.send(`No trades on #${market.id} yet.`)
+      return
+    }
+    const capped = market.trades.length >= MAX_TRADES ? ` (I keep the last ${MAX_TRADES})` : ''
+    if (res.match[2] && rows.length > SHOWN_TRADES) {
+      await postFiles(robot, res.message.room, `All ${rows.length} trades on #${market.id}${capped}:`, [{ data: new TextEncoder().encode(`${rows.join('\n')}\n`), name: `market-${market.id}-trades.txt` }])
+      return
+    }
+    const shown = rows.slice(-SHOWN_TRADES)
+    const head = shown.length < rows.length
+      ? `Last ${shown.length} of ${rows.length} trades on #${market.id}${capped}. \`${robot.name} market #${market.id} trades all\` has the rest.`
+      : `Trades on #${market.id}:`
+    await res.send([head, '```', ...shown, '```'].join('\n'))
+  })
+
+  robot.respond(/market #?(\d+) (?:chart|graph)(?: (png|svg))?$/i, { id: 'market.chart' }, async res => {
+    const store = await guildStore(res)
+    if (!store) return
+    const market = await lookup(res, store, required(res.match, 1))
+    if (!market) return
+    const kind = (res.match[2] ?? 'png').toLowerCase()
+    try {
+      const svg = chartSvg(market, userTz(robot, res.message.user.id))
+      // 2x for sharp text
+      const data = kind === 'svg' ? new TextEncoder().encode(svg) : new Uint8Array(await sharp(Buffer.from(svg), { density: 144 }).png().toBuffer())
+      await postFiles(robot, res.message.room, '', [{ data, name: `market-${market.id}.${kind}` }])
+    } catch (error) {
+      robot.logger.error(`market: drawing #${market.id} failed: ${String(error)}`)
+      await res.send(`I couldn't draw #${market.id}.`)
+    }
   })
 
   robot.respond(/markets(?: (mine|closed|resolved|all))?$/i, { id: 'market.list' }, async res => {
