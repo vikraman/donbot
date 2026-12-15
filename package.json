@@ -11,6 +11,7 @@
     "start:shell": "source .env 2>/dev/null; export REDIS_URL=redis://localhost:6379; hubot --name donbot --adapter Shell",
     "redis:local": "docker compose up -d redis",
     "enhance": "node contrib/enhance.ts",
+    "turtle": "node contrib/turtle.ts",
     "typecheck": "tsc --noEmit",
     "lint": "npm --prefix lint ci --silent && lint/node_modules/.bin/eslint -c lint/eslint.config.js .",
     "test": "npm run typecheck && node --test tests/*.ts"
