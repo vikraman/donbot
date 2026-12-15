@@ -1,6 +1,6 @@
 // turtle graphics on a character grid, braille or svg
 
-import { ASCII_LINES, Canvas, E, FALL, N, RISE, S, UNICODE_LINES, W, type LineGlyphs } from './canvas.ts'
+import { ASCII_LINES, Canvas, E, FALL, key, N, RISE, S, UNICODE_LINES, W, type LineGlyphs } from './canvas.ts'
 import { width } from '../text/width.ts'
 
 export type Pen = 'line' | 'double' | 'dots' | 'erase' | { glyph: string }
@@ -214,6 +214,8 @@ export class Turtle {
     else {
       const g = this.lines
       this.canvas.put(r, c, side === RISE ? g.rise : side === FALL ? g.fall : g.box[side]!)
+      // sides kept for grid svg
+      if (side) this.canvas.masks.set(key(r, c), side)
     }
   }
 

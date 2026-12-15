@@ -6,6 +6,7 @@ import { parseArgs } from 'node:util'
 
 import sharp from 'sharp'
 
+import { Grid } from '../scripts/lib/turtle/grid.ts'
 import { LogoError, runLogo } from '../scripts/lib/turtle/logo.ts'
 import { Turtle, TurtleError } from '../scripts/lib/turtle/turtle.ts'
 
@@ -42,8 +43,10 @@ try {
   if (values.ascii) turtle.useAscii()
   const { printed } = runLogo(src, { turtle })
   for (const line of printed) console.log(line)
-  if (values.svg) await writeFile(values.svg, turtle.svg())
-  if (values.png) await writeFile(values.png, await sharp(Buffer.from(turtle.svg())).png().toBuffer())
+  // --cells draws the character grid
+  const svg = (): string => values.cells ? Grid.of(turtle).svg() : turtle.svg()
+  if (values.svg) await writeFile(values.svg, svg())
+  if (values.png) await writeFile(values.png, await sharp(Buffer.from(svg())).png().toBuffer())
   if (!values.svg && !values.png) {
     const lines = turtle.renderText({ mode: values.braille ? 'braille' : values.cells ? 'cells' : 'auto' })
     if (lines.length) console.log(lines.join('\n'))

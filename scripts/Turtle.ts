@@ -9,6 +9,7 @@
 // Notes:
 //   Programs can span several lines or sit in a code block; to name :input ... end defines your own words.
 //   Straight and 45° lines are drawn with box characters, other angles in braille dots; :braille, :cells and :ascii pick a style.
+//   Images with :cells follow the text grid, e.g. for programs from poly :logo.
 //   Programs stop after about a second.
 //
 
@@ -18,6 +19,7 @@ import sharp from 'sharp'
 import { defineFeature } from './lib/features.ts'
 import { postFiles } from './lib/rooms.ts'
 import { isWebRoom } from './lib/web.ts'
+import { Grid } from './lib/turtle/grid.ts'
 import { LogoError, runLogo } from './lib/turtle/logo.ts'
 import { Turtle, TurtleError } from './lib/turtle/turtle.ts'
 import { width } from './lib/text/width.ts'
@@ -37,7 +39,7 @@ export const TURTLE_HELP = [
   '• Repeating and choosing: `repeat 4 [...]` (`repcount` says which time), `for [i 1 10 2] [...]`, `while [:x < 5] [...]`, `if :x > 3 [...]`, `ifelse :x > 3 [...] [...]`',
   '• Your own words: `to square :n repeat 4 [fd :n rt 90] end` then `square 5`; inside them `output` gives back a value and `stop` leaves early',
   '• Values: `make "x 3` then `:x`, maths `+ - * /` `sqrt` `sin` `cos` `random` `round` …, words and lists `first` `butfirst` `item` `count` `list` `sentence` `word`, and `print` or `show` to write them out',
-  'Straight and 45° lines come out as box characters and other angles as braille dots; add `:braille`, `:cells` or `:ascii` to choose. `turtle png …` or `turtle svg …` sends an image.',
+  'Straight and 45° lines come out as box characters and other angles as braille dots; add `:braille`, `:cells` or `:ascii` to choose. `turtle png …` or `turtle svg …` sends an image, and with `:cells` the image follows the text grid.',
   'Programs can be several lines or a code block, and they stop after about a second.'
 ].join('\n')
 
@@ -57,7 +59,7 @@ export const readProgram = (raw: string): { src: string, mode: Mode, ascii: bool
   return { src: src.trim(), mode, ascii }
 }
 
-export interface Drawing { turtle: Turtle, printed: string[], lines: string[] }
+export interface Drawing { turtle: Turtle, printed: string[], lines: string[], mode: Mode }
 
 export const draw = (raw: string): Drawing => {
   const { src, mode, ascii } = readProgram(raw)
@@ -65,7 +67,7 @@ export const draw = (raw: string): Drawing => {
   if (ascii) turtle.useAscii()
   const { printed } = runLogo(src, { turtle })
   const empty = turtle.canvas.empty && !turtle.segs.length && !turtle.texts.length
-  return { turtle, printed, lines: empty ? [] : turtle.renderText({ mode }) }
+  return { turtle, printed, lines: empty ? [] : turtle.renderText({ mode }), mode }
 }
 
 const messageOf = (e: unknown): string => e instanceof LogoError || e instanceof TurtleError ? e.message : String(e)
@@ -121,7 +123,8 @@ export default async (robot: Robot) => {
       return
     }
     try {
-      const svg = d.turtle.svg()
+      // :cells draws the character grid
+      const svg = d.mode === 'cells' ? Grid.of(d.turtle).svg() : d.turtle.svg()
       const data = kind === 'svg' ? new TextEncoder().encode(svg) : new Uint8Array(await sharp(Buffer.from(svg)).png().toBuffer())
       await postFiles(robot, room, d.printed.join('\n'), [{ data, name: `turtle.${kind}` }])
     } catch (e) {

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 
 import { fc } from './helpers/arb.ts'
 import { LogoError, runLogo, tokenize } from '../scripts/lib/turtle/logo.ts'
+import { Grid } from '../scripts/lib/turtle/grid.ts'
 import { Turtle } from '../scripts/lib/turtle/turtle.ts'
 
 const draw = (src: string, mode?: 'auto' | 'cells' | 'braille') => runLogo(src).turtle.renderText({ mode })
@@ -122,6 +123,25 @@ describe('logo', () => {
     const t = new Turtle()
     t.plot(0, 0, 'v')
     assert.match(t.svg(), /<line /)
+  })
+
+  it('makes grid svg', () => {
+    const t = new Turtle()
+    t.joins = false
+    for (let c = 0; c < 3; c++) t.plot(0, c, 'h')
+    t.head(0, 3, 90)
+    t.write(0, 5, 'a₀')
+    const svg = Grid.of(t).svg()
+    // one run of text, lines and a head
+    assert.match(svg, /<path d="M15 30L20 30M15 30L10 30/)
+    assert.match(svg, /<polygon /)
+    assert.match(svg, /<text x="60" [^>]*textLength="20">a₀<\/text>/)
+    assert.doesNotMatch(svg, />→</)
+  })
+
+  it('pastes grids side by side', () => {
+    const g = Grid.row([Grid.text(['ab']), Grid.text(['c'])], 1)
+    assert.equal(g.canvas.render().join('\n'), 'ab c')
   })
 
   it('comes home after a square', () => {
