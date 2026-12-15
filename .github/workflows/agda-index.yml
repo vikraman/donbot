@@ -1,7 +1,6 @@
 name: agda index
 
-# builds the search index of each agda library
-# daily, and on indexer changes
+# agda search index, daily
 on:
   schedule:
     - cron: '7 6 * * *'
@@ -9,6 +8,7 @@ on:
     branches: [main]
     paths:
       - agda-index/AgdaIndex.hs
+      - .github/scripts/agda-index.sh
       - .github/workflows/agda-index.yml
   workflow_dispatch:
     inputs:
@@ -29,29 +29,15 @@ env:
   AGDA_VERSION: 2.9.0
   TAG: agda-index
   ISSUE: agda index build failing
-  # name repo, one per line
-  LIBRARIES: |
-    stdlib agda/agda-stdlib
-    cubical agda/cubical
-    TypeTopology martinescardo/TypeTopology
-    categories agda/agda-categories
-    unimath UniMath/agda-unimath
-    En DesyncTheThird/agda-En
-  # course libraries in teaching/*/*/_agda/*.agda-lib
-  SITE: vikraman/site
-  SITE_URL: https://vikraman.org
 
 jobs:
   # libraries whose commit, agda or indexer changed since the last release
   plan:
     runs-on: ubuntu-latest
     outputs:
-      build: ${{ steps.plan.outputs.build }}
+      libs: ${{ steps.plan.outputs.libs }}
       matrix: ${{ steps.plan.outputs.matrix }}
-      shas: ${{ steps.plan.outputs.shas }}
       indexer: ${{ steps.plan.outputs.indexer }}
-      stamps: ${{ steps.plan.outputs.stamps }}
-      sites: ${{ steps.plan.outputs.sites }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -62,49 +48,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           FORCE: ${{ inputs.force }}
+          INDEXER: ${{ hashFiles('agda-index/AgdaIndex.hs', '.github/scripts/agda-index.sh') }}
         run: |
-          indexer="${{ hashFiles('agda-index/AgdaIndex.hs', '.github/workflows/agda-index.yml') }}"
-          notes=$(gh release view "$TAG" --json body -q .body 2>/dev/null || true)
-          build=""
-          stamps=""
-          shas="{}"
-          sites="{}"
-          add() {
-            shas=$(jq -c --arg k "$1" --arg v "$2" '. + {($k): $v}' <<< "$shas")
-            stamp="$1 $2 agda $AGDA_VERSION ghc $GHC_VERSION indexer $indexer"
-            stamps="$stamps$stamp;"
-            # stamps hide in comments in the release notes
-            if [ "$FORCE" = "true" ] || ! printf '%s\n' "$notes" | grep -qxF "<!-- stamp: $stamp -->"; then
-              build="$build $1"
-            fi
-          }
-          while read -r name repo; do
-            [ -n "$name" ] || continue
-            add "$name" "$(git ls-remote "https://github.com/$repo" HEAD | cut -f1)"
-          done <<< "$LIBRARIES"
-          # each course offering
-          git clone --quiet --filter=blob:none --no-checkout "https://github.com/$SITE" "$RUNNER_TEMP/site"
-          while read -r lib; do
-            [ -n "$lib" ] || continue
-            dir=$(dirname "$lib")
-            name=$(git -C "$RUNNER_TEMP/site" show "HEAD:$lib" | sed -n 's/^name:[[:space:]]*//p' | tr -d '[:space:]')
-            [ -n "$name" ] || continue
-            sites=$(jq -c --arg k "$name" --arg v "$dir" '. + {($k): $v}' <<< "$sites")
-            add "$name" "$(git -C "$RUNNER_TEMP/site" log -1 --format=%H -- "$dir")"
-          done < <(git -C "$RUNNER_TEMP/site" ls-tree -r --name-only HEAD | grep -E '^teaching/.+/_agda/[^/]+\.agda-lib$')
-          {
-            echo "build=${build# }"
-            echo "matrix=$(jq -cn --arg b "${build# }" '$b | split(" ") | map(select(. != ""))')"
-            echo "shas=$shas"
-            echo "indexer=$indexer"
-            echo "stamps=$stamps"
-            echo "sites=$sites"
-          } >> "$GITHUB_OUTPUT"
+          echo "indexer=$INDEXER" >> "$GITHUB_OUTPUT"
+          ./.github/scripts/agda-index.sh plan | tee -a "$GITHUB_OUTPUT"
 
   # indexer binary, built only when its cache misses
   indexer:
     needs: plan
-    if: needs.plan.outputs.build != ''
+    if: needs.plan.outputs.matrix != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     outputs:
@@ -180,19 +132,20 @@ jobs:
   # one job per library
   index:
     needs: [plan, indexer]
+    name: index (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
-        lib: ${{ fromJSON(needs.plan.outputs.matrix) }}
-    env:
-      LIB: ${{ matrix.lib }}
-      SHAS: ${{ needs.plan.outputs.shas }}
-      BUILD: ${{ needs.plan.outputs.indexer }}
-      # course offering dir, empty for others
-      SITE_PATH: ${{ fromJSON(needs.plan.outputs.sites)[matrix.lib] }}
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
+      # libraries clone beside it
+      - uses: actions/checkout@v7
+        with:
+          path: donbot
+          persist-credentials: false
+
       # self-contained, agda embeds its data files
       - name: Restore indexer
         uses: actions/cache/restore@v6
@@ -201,30 +154,12 @@ jobs:
           path: ~/agda-index-bin
           key: ${{ needs.indexer.outputs.bin }}
 
-      # categories checks against stdlib, En against cubical
-      - name: Checkout library
-        run: |
-          case $LIB in categories) deps=stdlib ;; En) deps=cubical ;; *) deps="" ;; esac
-          while read -r name repo; do
-            [ -n "$name" ] || continue
-            if [ "$name" = "$LIB" ] || [[ " $deps " == *" $name "* ]]; then
-              git clone --quiet --filter=blob:none "https://github.com/$repo" "$name"
-              git -C "$name" checkout --quiet "$(jq -r --arg k "$name" '.[$k]' <<< "$SHAS")"
-            fi
-          done <<< "$LIBRARIES"
-          if [ -n "$SITE_PATH" ]; then
-            git clone --quiet --filter=blob:none --no-checkout "https://github.com/$SITE" site
-            git -C site sparse-checkout set "$SITE_PATH"
-            GIT_LFS_SKIP_SMUDGE=1 git -C site checkout --quiet "$(jq -r --arg k "$LIB" '.[$k]' <<< "$SHAS")"
-          fi
-          echo "SHA=$(jq -r --arg k "$LIB" '.[$k]' <<< "$SHAS")" >> "$GITHUB_ENV"
-
       # same paths in every job, courses check quickly
       - name: Restore interface cache
-        if: env.SITE_PATH == ''
+        if: matrix.path == ''
         uses: actions/cache/restore@v6
         with:
-          path: |
+          path: &agdai |
             stdlib/_build
             stdlib/doc/_build
             cubical/_build
@@ -232,177 +167,60 @@ jobs:
             categories/_build
             unimath/_build
             En/_build
-          key: agdai-${{ env.AGDA_VERSION }}-${{ matrix.lib }}-${{ github.run_id }}
+          key: agdai-${{ env.AGDA_VERSION }}-${{ matrix.name }}-${{ github.run_id }}
           restore-keys: |
-            agdai-${{ env.AGDA_VERSION }}-${{ matrix.lib }}-
+            agdai-${{ env.AGDA_VERSION }}-${{ matrix.name }}-
             agdai-${{ env.AGDA_VERSION }}-
 
       - name: Index
-        run: |
-          idx() { ~/agda-index-bin/agda-index +RTS -M14G -RTS --index --index-lib="$LIB" --index-build="$BUILD" --index-commit="$SHA" "$@"; }
-          out="$GITHUB_WORKSPACE/$LIB.ndjson"
-          case $LIB in
-            stdlib)
-              cd stdlib
-              # non-deprecated modules, as GenerateEverything picks them
-              {
-                echo '{-# OPTIONS --rewriting --guardedness --sized-types #-}'
-                echo 'module Everything where'
-                find src -name '*.agda' -o -name '*.lagda' | LC_ALL=C sort | while read -r f; do
-                  head -12 "$f" | grep -qi 'deprecated' && continue
-                  m=${f#src/}; m=${m%.agda}; m=${m%.lagda}
-                  echo "import ${m//\//.}"
-                done
-              } > doc/Everything.agda
-              cd doc
-              idx --index-url=https://agda.github.io/agda-stdlib/master/ \
-                --index-source="https://github.com/agda/agda-stdlib/blob/$SHA/src/" \
-                --index-out="$out" Everything.agda
-              ;;
-            cubical)
-              cd cubical
-              ./generate-everything.sh > Cubical/Everything.agda
-              idx --index-url=https://agda.github.io/cubical/ \
-                --index-source="https://github.com/agda/cubical/blob/$SHA/" \
-                --index-out="$out" Cubical/Everything.agda
-              ;;
-            TypeTopology)
-              cd TypeTopology/source
-              idx --index-url=https://martinescardo.github.io/TypeTopology/ \
-                --index-source="https://github.com/martinescardo/TypeTopology/blob/$SHA/source/" \
-                --index-out="$out" AllModulesIndex.lagda
-              ;;
-            # against stdlib master, by include paths since it pins a release
-            categories)
-              cd categories
-              make Everything.agda
-              idx --no-libraries -i . -i src -i ../stdlib/src --index-modules=Categories \
-                --index-url=https://agda.github.io/agda-categories/ \
-                --index-source="https://github.com/agda/agda-categories/blob/$SHA/src/" \
-                --index-out="$out" Everything.agda
-              ;;
-            unimath)
-              cd unimath
-              make SKIPAGDA=1 src/everything.lagda.md
-              idx --index-url=https://unimath.github.io/agda-unimath/ \
-                --index-source="https://github.com/UniMath/agda-unimath/blob/$SHA/src/" \
-                --index-out="$out" src/everything.lagda.md
-              ;;
-            # against cubical master, by a library file
-            En)
-              cd En
-              printf '%s\n' "$GITHUB_WORKSPACE/cubical/cubical.agda-lib" "$PWD/agda-En.agda-lib" > ../En-libraries
-              .github/scripts/gen-everything.sh > En/Everything.agda
-              idx --library-file=../En-libraries --index-modules=En \
-                --index-url=https://cokernelpanic.com/agda-En/agda/ \
-                --index-source="https://github.com/DesyncTheThird/agda-En/blob/$SHA/" \
-                --index-out="$out" En/Everything.agda
-              ;;
-            # course offering, linked to its rendered lectures
-            *)
-              [ -n "$SITE_PATH" ] || { echo "no recipe for $LIB"; exit 1; }
-              cd "site/$SITE_PATH"
-              idx --index-url="$SITE_URL/${SITE_PATH%/_agda}/lectures/" \
-                --index-out="$out" Everything.agda
-              ;;
-          esac
-          test -s "$out"
-          gzip -9 "$out"
+        env:
+          NAME: ${{ matrix.name }}
+          SHA: ${{ matrix.sha }}
+          SITE_PATH: ${{ matrix.path }}
+          INDEX_BUILD: ${{ needs.plan.outputs.indexer }}
+        run: donbot/.github/scripts/agda-index.sh build "$NAME" "$SHA" "$SITE_PATH"
 
       - name: Save interface cache
-        if: always() && env.SITE_PATH == ''
+        if: always() && matrix.path == ''
         uses: actions/cache/save@v6
         with:
-          path: |
-            stdlib/_build
-            stdlib/doc/_build
-            cubical/_build
-            TypeTopology/_build
-            categories/_build
-            unimath/_build
-            En/_build
-          key: agdai-${{ env.AGDA_VERSION }}-${{ matrix.lib }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: *agdai
+          key: agdai-${{ env.AGDA_VERSION }}-${{ matrix.name }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - uses: actions/upload-artifact@v7
         with:
-          name: agda-index-${{ matrix.lib }}
-          path: ${{ matrix.lib }}.ndjson.gz
+          name: agda-index-${{ matrix.name }}
+          path: ${{ matrix.name }}.ndjson.gz
           retention-days: 7
 
   publish:
     needs: [plan, index]
-    if: always() && needs.plan.outputs.build != ''
+    if: always() && needs.plan.outputs.matrix != '[]'
     runs-on: ubuntu-latest
     permissions:
       contents: write
       issues: write
     outputs:
-      failed: ${{ steps.collect.outputs.failed }}
+      failed: ${{ steps.publish.outputs.failed }}
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          path: donbot
+          persist-credentials: false
+
       - uses: actions/download-artifact@v8
         with:
           pattern: agda-index-*
           merge-multiple: true
 
-      # the libraries that didn't index
-      - name: Collect
-        id: collect
-        run: |
-          failed=""
-          for name in ${{ needs.plan.outputs.build }}; do
-            [ -s "$name.ndjson.gz" ] || failed="$failed $name"
-          done
-          echo "failed=${failed# }" >> "$GITHUB_OUTPUT"
-          ls ./*.ndjson.gz >/dev/null 2>&1 || { echo "no library indexed"; exit 1; }
-
       - name: Publish
+        id: publish
         env:
-          STAMPS: ${{ needs.plan.outputs.stamps }}
-          FAILED: ${{ steps.collect.outputs.failed }}
-        run: |
-          old=$(gh release view "$TAG" --json body -q .body 2>/dev/null || true)
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "agda index" --notes "" --latest=false
-          for f in *.ndjson.gz; do gh release upload "$TAG" "$f" --clobber; done
-          # rows and stamps of fresh libraries, the old ones for the rest
-          rows=""
-          stamps=""
-          IFS=';' read -ra all <<< "$STAMPS"
-          for stamp in "${all[@]}"; do
-            [ -n "$stamp" ] || continue
-            name=${stamp%% *}
-            sha=$(echo "$stamp" | cut -d' ' -f2)
-            if [ -f "$name.ndjson.gz" ]; then
-              count=$(gunzip -c "$name.ndjson.gz" | head -1 | jq '.meta.count')
-              repo=$(gunzip -c "$name.ndjson.gz" | head -1 | jq -r '.meta.source' | sed 's|/blob/.*||')
-              [ -n "$repo" ] || repo="https://github.com/$SITE"
-              rows="$rows| $name | [\`${sha:0:7}\`]($repo/commit/$sha) | $count |"$'\n'
-              stamps="$stamps<!-- stamp: $stamp -->"$'\n'
-              echo "$name" >> libraries.txt
-            else
-              rows="$rows$(printf '%s\n' "$old" | grep "^| $name |" || true)"$'\n'
-              prev=$(printf '%s\n' "$old" | grep "^<!-- stamp: $name " || true)
-              stamps="$stamps$prev"$'\n'
-              # never indexed
-              [ -z "$prev" ] || echo "$name" >> libraries.txt
-            fi
-          done
-          # the bot loads these
-          gh release upload "$TAG" libraries.txt --clobber
-          {
-            echo "Search index of Agda libraries for donbot's \`agda\` command, one \`<library>.ndjson.gz\` each, listed in \`libraries.txt\`."
-            echo
-            echo "| library | commit | definitions |"
-            echo "|---|---|---:|"
-            printf '%s' "$rows" | grep -v '^$'
-            echo
-            echo "Agda $AGDA_VERSION · GHC $GHC_VERSION · built $(date -u +%F) by [run $GITHUB_RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)${FAILED:+ · failed: $FAILED}"
-            echo
-            printf '%s' "$stamps" | grep -v '^$'
-          } > notes.md
-          gh release edit "$TAG" --notes-file notes.md
+          LIBS: ${{ needs.plan.outputs.libs }}
+        run: donbot/.github/scripts/agda-index.sh publish
 
       - name: Close failure issue
         if: needs.index.result == 'success'
@@ -410,7 +228,6 @@ jobs:
           gh issue list --state open --search "in:title \"$ISSUE\"" --json number -q '.[].number' |
             xargs -r -n1 gh issue close --comment "Fixed by $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 
-  # corpus
   corpus:
     needs: publish
     uses: ./.github/workflows/agda-corpus.yml
