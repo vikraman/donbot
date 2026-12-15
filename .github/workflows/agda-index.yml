@@ -36,7 +36,7 @@ env:
     TypeTopology martinescardo/TypeTopology
     categories agda/agda-categories
     unimath UniMath/agda-unimath
-    En DesyncTheThird/HoTT
+    En DesyncTheThird/agda-En
   # course libraries in teaching/*/*/_agda/*.agda-lib
   SITE: vikraman/site
   SITE_URL: https://vikraman.org
@@ -294,8 +294,8 @@ jobs:
               printf '%s\n' "$GITHUB_WORKSPACE/cubical/cubical.agda-lib" "$PWD/agda-En.agda-lib" > ../En-libraries
               .github/scripts/gen-everything.sh > En/Everything.agda
               idx --library-file=../En-libraries --index-modules=En \
-                --index-url=https://cokernelpanic.com/HoTT/agda/ \
-                --index-source="https://github.com/DesyncTheThird/HoTT/blob/$SHA/" \
+                --index-url=https://cokernelpanic.com/agda-En/agda/ \
+                --index-source="https://github.com/DesyncTheThird/agda-En/blob/$SHA/" \
                 --index-out="$out" En/Everything.agda
               ;;
             # course offering, linked to its rendered lectures
