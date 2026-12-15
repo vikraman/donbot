@@ -12,6 +12,7 @@
     "redis:local": "docker compose up -d redis",
     "enhance": "node contrib/enhance.ts",
     "turtle": "node contrib/turtle.ts",
+    "poly": "node contrib/poly.ts",
     "typecheck": "tsc --noEmit",
     "lint": "npm --prefix lint ci --silent && lint/node_modules/.bin/eslint -c lint/eslint.config.js .",
     "test": "npm run typecheck && node --test tests/*.ts"

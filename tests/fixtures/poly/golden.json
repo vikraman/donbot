@@ -1,0 +1,2587 @@
+[
+ {
+  "name": "Monogon",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Monogon",
+  "lines": [
+   "   ──p₀──→",
+   "a₀         a₀",
+   "   ═══════"
+  ]
+ },
+ {
+  "name": "Bigon",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Bigon",
+  "lines": [
+   "   ──p₀──→",
+   "a₀         b₁",
+   "   ──q₁──→"
+  ]
+ },
+ {
+  "name": "Triangle",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Triangle",
+  "lines": [
+   "      b₁",
+   "     ^  \\",
+   "    /    q₁",
+   "   p₀  △  \\",
+   "  /        v",
+   "a₀ ──r₂───→ c₂"
+  ]
+ },
+ {
+  "name": "Square",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square",
+  "lines": [
+   "b₁ ──q₁──→ c₂",
+   "↑          ↑",
+   "p₀   □     r₂",
+   "│          │",
+   "a₀ ──s₃──→ d₃"
+  ]
+ },
+ {
+  "name": "Pentagon",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Pentagon",
+  "lines": [
+   "      b₁",
+   "     ^  \\",
+   "    /    q₁",
+   "   p₀     \\",
+   "  /        v",
+   "a₀          c₂",
+   "│     ⬠     ↑",
+   "t₄          r₂",
+   "↓           │",
+   "e₄ ──s₃───→ d₃"
+  ]
+ },
+ {
+  "name": "Hexagon",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon",
+  "lines": [
+   "     b₁ ──q₁──→ c₂",
+   "    ^             \\",
+   "   p₀              r₂",
+   "  /                 v",
+   "a₀        ⬡          d₃",
+   "  \\                 ^",
+   "   u₅              s₃",
+   "    v             /",
+   "     f₅ ──t₄──→ e₄"
+  ]
+ },
+ {
+  "name": "Heptagon",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Heptagon",
+  "lines": [
+   "     b₁ ──q₁──→ c₂ ──r₂──→ d₃",
+   "    ^                        \\",
+   "   p₀                         s₃",
+   "  /            4+3             v",
+   "a₀                              e₄",
+   "  \\                            ^",
+   "   v₆                         t₄",
+   "    v                        /",
+   "     g₆ ───────u₅────────→ f₅"
+  ]
+ },
+ {
+  "name": "Octagon",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Octagon",
+  "lines": [
+   "     b₁ ──q₁──→ c₂ ──r₂──→ d₃",
+   "    ^                        \\",
+   "   p₀                         s₃",
+   "  /                            v",
+   "a₀             4+4              e₄",
+   "  \\                            ^",
+   "   w₇                         t₄",
+   "    v                        /",
+   "     h₇ ──v₆──→ g₆ ──u₅──→ f₅"
+  ]
+ },
+ {
+  "name": "Nonagon",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Nonagon",
+  "lines": [
+   "     b₁ ─────q₁─────→ c₂ ────r₂─────→ d₃",
+   "    ^                                   \\",
+   "   p₀                                    s₃",
+   "  /                                       v",
+   "a₀                   4+5                   e₄",
+   "  \\                                       ^",
+   "   x₈                                    t₄",
+   "    v                                   /",
+   "     i₈ ──w₇──→ h₇ ──v₆──→ g₆ ──u₅──→ f₅"
+  ]
+ },
+ {
+  "name": "Decagon",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Decagon",
+  "lines": [
+   "     b₁ ──q₁──→ c₂ ──r₂──→ d₃ ──s₃──→ e₄",
+   "    ^                                   \\",
+   "   p₀                                    t₄",
+   "  /                                       v",
+   "a₀                  5+5                    f₅",
+   "  \\                                       ^",
+   "   y₉                                    u₅",
+   "    v                                   /",
+   "     j₉ ──x₈──→ i₈ ──w₇──→ h₇ ──v₆──→ g₆"
+  ]
+ },
+ {
+  "name": "3+4",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "3+4",
+  "lines": [
+   "     b₁ ───────q₁────────→ c₂",
+   "    ^                        \\",
+   "   p₀                         r₂",
+   "  /                            v",
+   "a₀                              d₃",
+   "  \\            3+4             ^",
+   "   v₆                         s₃",
+   "    v                        /",
+   "     g₆ ──u₅──→ f₅ ──t₄──→ e₄"
+  ]
+ },
+ {
+  "name": "5+5",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "5+5",
+  "lines": [
+   "     b₁ ──q₁──→ c₂ ──r₂──→ d₃ ──s₃──→ e₄",
+   "    ^                                   \\",
+   "   p₀                                    t₄",
+   "  /                                       v",
+   "a₀                  5+5                    f₅",
+   "  \\                                       ^",
+   "   y₉                                    u₅",
+   "    v                                   /",
+   "     j₉ ──x₈──→ i₈ ──w₇──→ h₇ ──v₆──→ g₆"
+  ]
+ },
+ {
+  "name": "○",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "○",
+  "lines": [
+   "   ──p₀──→",
+   "a₀         a₀",
+   "   ═══════"
+  ]
+ },
+ {
+  "name": "⬭",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "⬭",
+  "lines": [
+   "   ──p₀──→",
+   "a₀         b₁",
+   "   ──q₁──→"
+  ]
+ },
+ {
+  "name": "△",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "△",
+  "lines": [
+   "      b₁",
+   "     ^  \\",
+   "    /    q₁",
+   "   p₀  △  \\",
+   "  /        v",
+   "a₀ ──r₂───→ c₂"
+  ]
+ },
+ {
+  "name": "□",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "□",
+  "lines": [
+   "b₁ ──q₁──→ c₂",
+   "↑          ↑",
+   "p₀   □     r₂",
+   "│          │",
+   "a₀ ──s₃──→ d₃"
+  ]
+ },
+ {
+  "name": "⬠",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "⬠",
+  "lines": [
+   "      b₁",
+   "     ^  \\",
+   "    /    q₁",
+   "   p₀     \\",
+   "  /        v",
+   "a₀          c₂",
+   "│     ⬠     ↑",
+   "t₄          r₂",
+   "↓           │",
+   "e₄ ──s₃───→ d₃"
+  ]
+ },
+ {
+  "name": "⬡",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "⬡",
+  "lines": [
+   "     b₁ ──q₁──→ c₂",
+   "    ^             \\",
+   "   p₀              r₂",
+   "  /                 v",
+   "a₀        ⬡          d₃",
+   "  \\                 ^",
+   "   u₅              s₃",
+   "    v             /",
+   "     f₅ ──t₄──→ e₄"
+  ]
+ },
+ {
+  "name": "Square0122",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square0122",
+  "lines": [
+   "b₁ ─────q₁──────→ c₂",
+   "↑                 ║",
+   "p₀     ₀₁₂₂       ║",
+   "│                 ║",
+   "a₀ ──s₃──∙──r₂──→ c₂"
+  ]
+ },
+ {
+  "name": "Square1321",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square1321",
+  "lines": [
+   "d₃ ─────r₂─────→ c₂",
+   "↑                ↑",
+   "p₀⁻¹ ∙ s₃  ₁₃₂₁  q₁",
+   "│                │",
+   "b₁ ═════════════ b₁"
+  ]
+ },
+ {
+  "name": "Square0123",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square0123",
+  "lines": [
+   "b₁ ──q₁──→ c₂",
+   "↑          ↑",
+   "p₀  ₀₁₂₃   r₂",
+   "│          │",
+   "a₀ ──s₃──→ d₃"
+  ]
+ },
+ {
+  "name": "Hexagon1245",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon1245",
+  "lines": [
+   "c₂ ──r₂──∙──s₃⁻¹──→ e₄",
+   "↑                   ↑",
+   "q₁      ₁₂₄₅        t₄",
+   "│                   │",
+   "b₁ ──p₀⁻¹──∙──u₅──→ f₅"
+  ]
+ },
+ {
+  "name": "Hexagon024",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon024",
+  "lines": [
+   "          c₂",
+   "         ^  \\",
+   "        /    \\",
+   "       /      \\",
+   "      /        r₂ ∙ s₃⁻¹",
+   "     p₀ ∙ q₁    \\",
+   "    /    ₀₂₄     \\",
+   "   /              \\",
+   "  /                v",
+   "a₀ ───u₅──∙──t₄───→ e₄"
+  ]
+ },
+ {
+  "name": "Hexagon0431",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon0431",
+  "lines": [
+   "e₄ ────s₃────→ d₃",
+   "↑              ↑",
+   "u₅ ∙ t₄  ₀₄₃₁  q₁ ∙ r₂",
+   "│              │",
+   "a₀ ────p₀────→ b₁"
+  ]
+ },
+ {
+  "name": "Hexagon0235",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon0235",
+  "lines": [
+   "c₂ ────r₂────→ d₃",
+   "↑              ↑",
+   "p₀ ∙ q₁  ₀₂₃₅  t₄ ∙ s₃",
+   "│              │",
+   "a₀ ────u₅────→ f₅"
+  ]
+ },
+ {
+  "name": "Bigon0111",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Bigon0111",
+  "lines": [
+   "b₁ ═══════ b₁",
+   "↑          ║",
+   "p₀  ₀₁₁₁   ║",
+   "│          ║",
+   "a₀ ──q₁──→ b₁"
+  ]
+ },
+ {
+  "name": "Bigon0110",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Bigon0110",
+  "lines": [
+   "b₁ ══════ b₁",
+   "↑         ↑",
+   "p₀  ₀₁₁₀  q₁",
+   "│         │",
+   "a₀ ══════ a₀"
+  ]
+ },
+ {
+  "name": "Bigon0011",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Bigon0011",
+  "lines": [
+   "a₀ ──p₀──→ b₁",
+   "║          ║",
+   "║   ₀₀₁₁   ║",
+   "║          ║",
+   "a₀ ──q₁──→ b₁"
+  ]
+ },
+ {
+  "name": "Bigon0010",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Bigon0010",
+  "lines": [
+   "a₀ ──p₀──→ b₁",
+   "║          ↑",
+   "║   ₀₀₁₀   q₁",
+   "║          │",
+   "a₀ ═══════ a₀"
+  ]
+ },
+ {
+  "name": "Triangle0120",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Triangle0120",
+  "lines": [
+   "b₁ ──q₁──→ c₂",
+   "↑          ↑",
+   "p₀  ₀₁₂₀   r₂",
+   "│          │",
+   "a₀ ═══════ a₀"
+  ]
+ },
+ {
+  "name": "Triangle0021",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Triangle0021",
+  "lines": [
+   "a₀ ──r₂──→ c₂",
+   "║          ↑",
+   "║   ₀₀₂₁   q₁",
+   "║          │",
+   "a₀ ──p₀──→ b₁"
+  ]
+ },
+ {
+  "name": "Triangle0122",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Triangle0122",
+  "lines": [
+   "b₁ ──q₁──→ c₂",
+   "↑          ║",
+   "p₀  ₀₁₂₂   ║",
+   "│          ║",
+   "a₀ ──r₂──→ c₂"
+  ]
+ },
+ {
+  "name": "Triangle0221",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Triangle0221",
+  "lines": [
+   "c₂ ═══════ c₂",
+   "↑          ↑",
+   "r₂  ₀₂₂₁   q₁",
+   "│          │",
+   "a₀ ──p₀──→ b₁"
+  ]
+ },
+ {
+  "name": "Square₀₁₂₂",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square₀₁₂₂",
+  "lines": [
+   "b₁ ─────q₁──────→ c₂",
+   "↑                 ║",
+   "p₀     ₀₁₂₂       ║",
+   "│                 ║",
+   "a₀ ──s₃──∙──r₂──→ c₂"
+  ]
+ },
+ {
+  "name": "Pentagon0124",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Pentagon0124",
+  "lines": [
+   "b₁ ────q₁────→ c₂",
+   "↑              ↑",
+   "p₀    ₀₁₂₄     s₃ ∙ r₂",
+   "│              │",
+   "a₀ ────t₄────→ e₄"
+  ]
+ },
+ {
+  "name": "Hexagon0134",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon0134",
+  "lines": [
+   "b₁ ──q₁──∙──r₂──→ d₃",
+   "↑                 ↑",
+   "p₀     ₀₁₃₄       s₃",
+   "│                 │",
+   "a₀ ──u₅──∙──t₄──→ e₄"
+  ]
+ },
+ {
+  "name": "Square.03",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square.03",
+  "lines": [
+   "   ──p₀──∙──q₁──∙──r₂⁻¹──→",
+   "a₀           ∙₀₃           d₃",
+   "   ──────────s₃──────────→"
+  ]
+ },
+ {
+  "name": "□∙₀₃",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "□∙₀₃",
+  "lines": [
+   "   ──p₀──∙──q₁──∙──r₂⁻¹──→",
+   "a₀           ∙₀₃           d₃",
+   "   ──────────s₃──────────→"
+  ]
+ },
+ {
+  "name": "Hexagon.03",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon.03",
+  "lines": [
+   "   ──p₀──∙──q₁──∙──r₂──→",
+   "a₀          ∙₀₃          d₃",
+   "   ──u₅──∙──t₄──∙──s₃──→"
+  ]
+ },
+ {
+  "name": "Triangle.",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Triangle.",
+  "lines": [
+   "      b₁",
+   "     ^  \\",
+   "    /    q₁",
+   "   p₀  ∙  \\",
+   "  /        v",
+   "a₀ ──r₂───→ c₂"
+  ]
+ },
+ {
+  "name": "Hexagon..",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon..",
+  "lines": [
+   "     b₁ ──q₁──→ c₂",
+   "    ^             \\",
+   "   p₀              r₂",
+   "  /                 v",
+   "a₀        ∙∙         d₃",
+   "  \\                 ^",
+   "   u₅              s₃",
+   "    v             /",
+   "     f₅ ──t₄──→ e₄"
+  ]
+ },
+ {
+  "name": "Hexagon.:routes",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon.:routes",
+  "lines": [
+   "   ──p₀──∙──q₁──∙──r₂──→",
+   "a₀           ∙           d₃",
+   "   ──u₅──∙──t₄──∙──s₃──→"
+  ]
+ },
+ {
+  "name": "Square.:routes",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square.:routes",
+  "lines": [
+   "   ──p₀──∙──q₁──→",
+   "a₀       ∙        c₂",
+   "   ──s₃──∙──r₂──→"
+  ]
+ },
+ {
+  "name": "Bigon.",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Bigon.",
+  "lines": [
+   "   ──p₀──→",
+   "a₀    ∙    b₁",
+   "   ──q₁──→"
+  ]
+ },
+ {
+  "name": "Monogon.",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Monogon.",
+  "lines": [
+   "   ──p₀──→",
+   "a₀         a₀",
+   "   ═══════"
+  ]
+ },
+ {
+  "name": "Hexagon/03",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon/03",
+  "lines": [
+   "     b₁ ──q₁──→ c₂",
+   "    ^             \\",
+   "   p₀     ⬡₁       r₂",
+   "  /                 v",
+   "a₀ ───────⬡₌───────→ d₃",
+   "  \\                 ^",
+   "   u₅     ⬡₂       s₃",
+   "    v             /",
+   "     f₅ ──t₄──→ e₄"
+  ]
+ },
+ {
+  "name": "Hexagon/03:ortho",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon/03:ortho",
+  "lines": [
+   "b₁ ──q₁──→ c₂",
+   "↑          │",
+   "p₀   ⬡₁    r₂",
+   "│          ↓",
+   "a₀ ──⬡₌──→ d₃",
+   "│          ↑",
+   "u₅   ⬡₂    s₃",
+   "↓          │",
+   "f₅ ──t₄──→ e₄"
+  ]
+ },
+ {
+  "name": "Octagon/04",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Octagon/04",
+  "lines": [
+   "     b₁ ──q₁──→ c₂ ──r₂──→ d₃",
+   "    ^                        \\",
+   "   p₀         4+4₁            s₃",
+   "  /                            v",
+   "a₀ ───────────4+4₌────────────→ e₄",
+   "  \\                            ^",
+   "   w₇         4+4₂            t₄",
+   "    v                        /",
+   "     h₇ ──v₆──→ g₆ ──u₅──→ f₅"
+  ]
+ },
+ {
+  "name": "Pentagon/02",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Pentagon/02",
+  "lines": [
+   "      b₁",
+   "     ^  \\",
+   "    /    q₁",
+   "   p₀     \\",
+   "  /  ⬠₁    v",
+   "a₀ ──⬠₌───→ c₂",
+   "│           ↑",
+   "t₄   ⬠₂     r₂",
+   "↓           │",
+   "e₄ ──s₃───→ d₃"
+  ]
+ },
+ {
+  "name": "Square/02",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square/02",
+  "error": true,
+  "message": "the chord from vertex 0 to vertex 2 cannot be drawn in the poly layout: it must run left to right, straight up or down, or at 45°, without crossing other edges; try the other layout (:poly or :ortho)"
+ },
+ {
+  "name": "Hexagon.2Square",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon.2Square",
+  "lines": [
+   "     b₁ ──q₁──→ c₂ ──v──→ g₆",
+   "    ^             \\         \\",
+   "   p₀              r₂  □     x",
+   "  /                 v         v",
+   "a₀        ⬡          d₃ ──w──→ h₇",
+   "  \\                 ^",
+   "   u₅              s₃",
+   "    v             /",
+   "     f₅ ──t₄──→ e₄"
+  ]
+ },
+ {
+  "name": "Square.1Square=p'r'q'",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square.1Square=p'r'q'",
+  "lines": [
+   "e₄ ──q₁'──→ f₅",
+   "↑           ↑",
+   "p₀'   □     r₂'",
+   "│           │",
+   "b₁ ──q₁───→ c₂",
+   "↑           ↑",
+   "p₀    □     r₂",
+   "│           │",
+   "a₀ ──s₃───→ d₃"
+  ]
+ },
+ {
+  "name": "Square.1Bigon=q'",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square.1Bigon=q'",
+  "lines": [
+   "e₄ ──q₁'──→ f₅",
+   "║           ║",
+   "║     ⬭     ║",
+   "║           ║",
+   "b₁ ──q₁───→ c₂",
+   "↑           ↑",
+   "p₀    □     r₂",
+   "│           │",
+   "a₀ ──s₃───→ d₃"
+  ]
+ },
+ {
+  "name": "Square.2Square.2Square",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square.2Square.2Square",
+  "lines": [
+   "b₁ ──q₁──→ c₂ ──w──→ f₅ ──w'──→ h₇",
+   "↑          ↑         ↑          ↑",
+   "p₀   □     r₂   □    x    □     x'",
+   "│          │         │          │",
+   "a₀ ──s₃──→ d₃ ──v──→ e₄ ──v'──→ g₆"
+  ]
+ },
+ {
+  "name": "Bigon.0Bigon",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Bigon.0Bigon",
+  "lines": [
+   "   ──p₀'──→",
+   "a₀ ──p₀───→ b₁",
+   "   ──q₁───→"
+  ]
+ },
+ {
+  "name": "Hexagon0123.1Square",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon0123.1Square",
+  "lines": [
+   "g₆ ─────────x──────────→ h₇",
+   "↑                        ↑",
+   "v           □            w",
+   "│                        │",
+   "b₁ ─────────q₁─────────→ c₂",
+   "↑                        ↑",
+   "p₀         ₀₁₂₃          r₂⁻¹",
+   "│                        │",
+   "a₀ ──u₅──∙──t₄──∙──s₃──→ d₃"
+  ]
+ },
+ {
+  "name": "⬡∙₂□",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "⬡∙₂□",
+  "lines": [
+   "     b₁ ──q₁──→ c₂ ──v──→ g₆",
+   "    ^             \\         \\",
+   "   p₀              r₂  □     x",
+   "  /                 v         v",
+   "a₀        ⬡          d₃ ──w──→ h₇",
+   "  \\                 ^",
+   "   u₅              s₃",
+   "    v             /",
+   "     f₅ ──t₄──→ e₄"
+  ]
+ },
+ {
+  "name": "Square.0Square",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square.0Square",
+  "lines": [
+   "f₅ ──w──→ b₁ ──q₁──→ c₂",
+   "↑         ↑          ↑",
+   "x    □    p₀   □     r₂",
+   "│         │          │",
+   "e₄ ──v──→ a₀ ──s₃──→ d₃"
+  ]
+ },
+ {
+  "name": "Triangle.2Square",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Triangle.2Square",
+  "lines": [
+   "      b₁",
+   "     ^  \\",
+   "    /    q₁",
+   "   p₀  △  \\",
+   "  /        v",
+   "a₀ ──r₂───→ c₂",
+   "↑           ↑",
+   "v     □     w",
+   "│           │",
+   "d₃ ───x───→ e₄"
+  ]
+ },
+ {
+  "name": "Hexagon0235.2Square",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon0235.2Square",
+  "lines": [
+   "g₆ ────x─────→ h₇",
+   "↑              ↑",
+   "v      □       w",
+   "│              │",
+   "c₂ ────r₂────→ d₃",
+   "↑              ↑",
+   "p₀ ∙ q₁  ₀₂₃₅  t₄ ∙ s₃",
+   "│              │",
+   "a₀ ────u₅────→ f₅"
+  ]
+ },
+ {
+  "name": "Square=pqrs",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square=pqrs",
+  "lines": [
+   "b₁ ──q──→ c₂",
+   "↑         ↑",
+   "p    □    r",
+   "│         │",
+   "a₀ ──s──→ d₃"
+  ]
+ },
+ {
+  "name": "Bigon=pp",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Bigon=pp",
+  "lines": [
+   "   ──p──→",
+   "a₀        b₁",
+   "   ──p──→"
+  ]
+ },
+ {
+  "name": "Hexagon=pqq-r-rp",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon=pqq-r-rp",
+  "lines": [
+   "     b₁ ──q──→ c₂",
+   "    ^            \\",
+   "   p              q⁻¹",
+   "  /                v",
+   "a₀        ⬡         b₁",
+   "  \\                ^",
+   "   p              r⁻¹",
+   "    v            /",
+   "     b₁ ──r──→ d₃"
+  ]
+ },
+ {
+  "name": "Square={α X Y Z}{β⊳}{α'}{b}",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square={α X Y Z}{β⊳}{α'}{b}",
+  "lines": [
+   "        b₁ ──β⊳──→ c₂",
+   "        ↑          ↑",
+   "α X Y Z │    □     α'",
+   "        │          │",
+   "        a₀ ──b───→ d₃"
+  ]
+ },
+ {
+  "name": "Square=p_q_",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square=p_q_",
+  "lines": [
+   "b₁ ══════ b₁",
+   "↑         ↑",
+   "p    □    q",
+   "│         │",
+   "a₀ ══════ a₀"
+  ]
+ },
+ {
+  "name": "Square={X a u (v ▸ c) ∙ more stuff here}qrs",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square={X a u (v ▸ c) ∙ more stuff here}qrs",
+  "lines": [
+   "                                b₁ ──q──→ c₂",
+   "                                ↑         ↑",
+   "X a u (v ▸ c) ∙ more stuff here │    □    r",
+   "                                │         │",
+   "                                a₀ ──s──→ d₃"
+  ]
+ },
+ {
+  "name": "Square={α≔X a u (v ▸ c)}qrs",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square={α≔X a u (v ▸ c)}qrs",
+  "lines": [
+   "b₁ ──q──→ c₂",
+   "↑         ↑",
+   "α    □    r",
+   "│         │",
+   "a₀ ──s──→ d₃",
+   "",
+   "α = X a u (v ▸ c)"
+  ]
+ },
+ {
+  "name": "Square={X a u (v ▸ c)}qrs:legend",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square={X a u (v ▸ c)}qrs:legend",
+  "lines": [
+   "b₁ ──q──→ c₂",
+   "↑         ↑",
+   "α    □    r",
+   "│         │",
+   "a₀ ──s──→ d₃",
+   "",
+   "α = X a u (v ▸ c)"
+  ]
+ },
+ {
+  "name": "Square=p'q-r's-:vtext",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square=p'q-r's-:vtext",
+  "lines": [
+   "b₁ ──q⁻¹──→ c₂",
+   "↑           ↑",
+   "p     □     r",
+   "'           '",
+   "│           │",
+   "a₀ ──s⁻¹──→ d₃"
+  ]
+ },
+ {
+  "name": "Hexagon=pqrstu0235",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon=pqrstu0235",
+  "lines": [
+   "c₂ ───r────→ d₃",
+   "↑            ↑",
+   "p ∙ q  ₀₂₃₅  t ∙ s",
+   "│            │",
+   "a₀ ───u────→ f₅"
+  ]
+ },
+ {
+  "name": "Hexagon@1",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon@1",
+  "lines": [
+   "     a₁ ──p₀──→ b₂",
+   "    ^             \\",
+   "   u₅⁻¹            q₁",
+   "  /                 v",
+   "f₀        ⬡          c₃",
+   "  \\                 ^",
+   "   t₄              r₂⁻¹",
+   "    v             /",
+   "     e₅ ──s₃──→ d₄"
+  ]
+ },
+ {
+  "name": "Bigon~",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Bigon~",
+  "lines": [
+   "   ──q₁──→",
+   "a₀         b₁",
+   "   ──p₀──→"
+  ]
+ },
+ {
+  "name": "Square@2",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square@2",
+  "lines": [
+   "d₁ ──s₃⁻¹──→ a₂",
+   "↑            ↑",
+   "r₂⁻¹  □      p₀⁻¹",
+   "│            │",
+   "c₀ ──q₁⁻¹──→ b₃"
+  ]
+ },
+ {
+  "name": "Hexagon~",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon~",
+  "lines": [
+   "     f₁ ──t₄──→ e₂",
+   "    ^             \\",
+   "   u₅              s₃",
+   "  /                 v",
+   "a₀        ⬡          d₃",
+   "  \\                 ^",
+   "   p₀              r₂",
+   "    v             /",
+   "     b₅ ──q₁──→ c₄"
+  ]
+ },
+ {
+  "name": "Square:ortho",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square:ortho",
+  "lines": [
+   "b₁ ──q₁──→ c₂",
+   "↑          ↑",
+   "p₀   □     r₂",
+   "│          │",
+   "a₀ ──s₃──→ d₃"
+  ]
+ },
+ {
+  "name": "Hexagon:ortho",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon:ortho",
+  "lines": [
+   "b₁ ──q₁──→ c₂",
+   "↑          │",
+   "p₀         r₂",
+   "│          ↓",
+   "a₀   ⬡     d₃",
+   "│          ↑",
+   "u₅         s₃",
+   "↓          │",
+   "f₅ ──t₄──→ e₄"
+  ]
+ },
+ {
+  "name": "Bigon=pp0111:plain",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Bigon=pp0111:plain",
+  "lines": [
+   "b₁ ══════ b₁",
+   "↑         ║",
+   "p  ₀₁₁₁   ║",
+   "│         ║",
+   "a₀ ──p──→ b₁"
+  ]
+ },
+ {
+  "name": "Bigon=pp:dots",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Bigon=pp:dots",
+  "lines": [
+   "   ───────p────────→",
+   "a₀     ·   ·   ·     b₁",
+   "   ───────p────────→"
+  ]
+ },
+ {
+  "name": "Hexagon=pqq-r-rp:ortho:dots",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon=pqq-r-rp:ortho:dots",
+  "lines": [
+   "b₁ ──q──→ c₂",
+   "↑    ···· │",
+   "p       · q⁻¹",
+   "│         ↓",
+   "a₀        b₁",
+   "│         ↑",
+   "p       · r⁻¹",
+   "↓    ·· · │",
+   "b₁ ──r──→ d₃"
+  ]
+ },
+ {
+  "name": "Square=pp-qq-:dots",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square=pp-qq-:dots",
+  "lines": [
+   "b₁ ──p⁻¹──→ a₀",
+   "↑ · ·· ··   ↑",
+   "p · ··    · q",
+   "│ ·    ·· · │",
+   "a₀ ──q⁻¹──→ c₂"
+  ]
+ },
+ {
+  "name": "Bigon=pp0111",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Bigon=pp0111",
+  "lines": [
+   "b₁ ══════════ b₁",
+   "↑  ───────┐   ║",
+   "p  ────┐  │   ║",
+   "│  ─┐  │  │   ║",
+   "a₀ ────p────→ b₁"
+  ]
+ },
+ {
+  "name": "Square=pqq-p-0123",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square=pqq-p-0123",
+  "lines": [
+   "a₀ ───q───→ a₀",
+   "↑           ↑",
+   "p   ₀₁₂₃    q⁻¹",
+   "│           │",
+   "a₀ ──p⁻¹──→ a₀"
+  ]
+ },
+ {
+  "name": "Square=pq-qp-0123",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square=pq-qp-0123",
+  "lines": [
+   "a₀ ──q⁻¹──→ a₀",
+   "↑           ↑",
+   "p   ₀₁₂₃    q",
+   "│           │",
+   "a₀ ──p⁻¹──→ a₀"
+  ]
+ },
+ {
+  "name": "Hexagon=pqq-r-rp0235",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon=pqq-r-rp0235",
+  "lines": [
+   "c₂ ────q⁻¹─────→ b₁",
+   "↑       │        ↑",
+   "│  ─────┘   ┌──  │",
+   "p ∙ q       │    r ∙ r⁻¹",
+   "│  ─────┐   └──  │",
+   "│       │        │",
+   "a₀ ─────p──────→ b₁"
+  ]
+ },
+ {
+  "name": "Hexagon=pqq-r-rp0134",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon=pqq-r-rp0134",
+  "lines": [
+   "b₁ ──q──∙──q⁻¹──→ b₁",
+   "↑    │      │     ↑",
+   "│    └──────┘     │",
+   "p                 r⁻¹",
+   "│  ───┐     ┌───  │",
+   "│     │     │     │",
+   "a₀ ───p──∙──r───→ d₃"
+  ]
+ },
+ {
+  "name": "Square=pqp-q-0123",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square=pqp-q-0123",
+  "lines": [
+   "b₁ ───q───→ a₀",
+   "↑           ↑",
+   "p   ₀₁₂₃    p⁻¹",
+   "│           │",
+   "a₀ ──q⁻¹──→ b₁"
+  ]
+ },
+ {
+  "name": "Squareworm",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Squareworm",
+  "lines": [
+   "b₁' ─────────q₁'──────────→ c₂'",
+   "↑  ^                       ^↑",
+   "│   e₁                   e₂ │",
+   "│    \\        □          /  │",
+   "│     \\                 /   │",
+   "│      \\               /    │",
+   "│       \\             /     │",
+   "│        b₁ ──q₁──→ c₂      │",
+   "│        ↑          ↑       │",
+   "p₀'  □   p₀         r₂  □   r₂'",
+   "│        │          │       │",
+   "│        a₀ ──s₃──→ d₃      │",
+   "│       /             \\     │",
+   "│      /               \\    │",
+   "│     /       □         \\   │",
+   "│    /                   \\  │",
+   "│   e₀                   e₃ │",
+   "│  v                       v│",
+   "a₀' ─────────s₃'──────────→ d₃'"
+  ]
+ },
+ {
+  "name": "□worm",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "□worm",
+  "lines": [
+   "b₁' ─────────q₁'──────────→ c₂'",
+   "↑  ^                       ^↑",
+   "│   e₁                   e₂ │",
+   "│    \\        □          /  │",
+   "│     \\                 /   │",
+   "│      \\               /    │",
+   "│       \\             /     │",
+   "│        b₁ ──q₁──→ c₂      │",
+   "│        ↑          ↑       │",
+   "p₀'  □   p₀         r₂  □   r₂'",
+   "│        │          │       │",
+   "│        a₀ ──s₃──→ d₃      │",
+   "│       /             \\     │",
+   "│      /               \\    │",
+   "│     /       □         \\   │",
+   "│    /                   \\  │",
+   "│   e₀                   e₃ │",
+   "│  v                       v│",
+   "a₀' ─────────s₃'──────────→ d₃'"
+  ]
+ },
+ {
+  "name": "Square-slide",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square-slide",
+  "lines": [
+   "b₁' ─────────q₁'──────────→ c₂'",
+   "↑  ^                       ^↑",
+   "│   e₁                   e₂ │",
+   "│    \\        □          /  │",
+   "│     \\                 /   │",
+   "│      \\               /    │",
+   "│       \\             /     │",
+   "│        b₁ ──q₁──→ c₂      │",
+   "│        ↑          ↑       │",
+   "p₀'  □   p₀   □     r₂  □   r₂'",
+   "│        │          │       │",
+   "│        a₀ ──s₃──→ d₃      │",
+   "│       /             \\     │",
+   "│      /               \\    │",
+   "│     /       □         \\   │",
+   "│    /                   \\  │",
+   "│   e₀                   e₃ │",
+   "│  v                       v│",
+   "a₀' ─────────s₃'──────────→ d₃'"
+  ]
+ },
+ {
+  "name": "Hexagon-slide",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon-slide",
+  "lines": [
+   "b₁' ────────────q₁'─────────────→ c₂'",
+   "↑  ^                             ^│",
+   "│   e₁                         e₂ │",
+   "│    \\                         /  │",
+   "│     \\                       /   │",
+   "│      \\         □           /    │",
+   "│       \\                   /     │",
+   "p₀'      \\                 /      r₂'",
+   "│         \\               /       │",
+   "│     □    \\             /  □     │",
+   "│           b₁ ──q₁──→ c₂         │",
+   "│           ↑          │          │",
+   "│           p₀         r₂         │",
+   "│           │          ↓          ↓",
+   "a₀' ─e₀⁻¹─→ a₀   ⬡     d₃ ──e₃──→ d₃'",
+   "│           │          ↑          ↑",
+   "│           u₅         s₃         │",
+   "│           ↓          │          │",
+   "│     □     f₅ ──t₄──→ e₄   □     │",
+   "│          /             \\        │",
+   "│         /               \\       │",
+   "u₅'      /                 \\      s₃'",
+   "│       /                   \\     │",
+   "│      /         □           \\    │",
+   "│     /                       \\   │",
+   "│    /                         \\  │",
+   "│   e₅                         e₄ │",
+   "↓  v                             v│",
+   "f₅' ────────────t₄'─────────────→ e₄'"
+  ]
+ },
+ {
+  "name": "Bigonworm",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Bigonworm",
+  "lines": [
+   "    ─────────────p₀'──────────────→",
+   "                    □",
+   "                 ──p₀──→",
+   "a₀' ──e₀⁻¹──→ a₀         b₁ ──e₁──→ b₁'",
+   "                 ──q₁──→",
+   "                    □",
+   "    ─────────────q₁'──────────────→"
+  ]
+ },
+ {
+  "name": "Squareworm=pqrs=p'q'r's'",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Squareworm=pqrs=p'q'r's'",
+  "lines": [
+   "b₁' ─────────q'──────────→ c₂'",
+   "↑  ^                      ^↑",
+   "│   e₁                  e₂ │",
+   "│    \\        □         /  │",
+   "│     \\                /   │",
+   "│      \\              /    │",
+   "│       \\            /     │",
+   "│        b₁ ──q──→ c₂      │",
+   "│        ↑         ↑       │",
+   "p'  □    p         r   □   r'",
+   "│        │         │       │",
+   "│        a₀ ──s──→ d₃      │",
+   "│       /            \\     │",
+   "│      /              \\    │",
+   "│     /       □        \\   │",
+   "│    /                  \\  │",
+   "│   e₀                  e₃ │",
+   "│  v                      v│",
+   "a₀' ─────────s'──────────→ d₃'"
+  ]
+ },
+ {
+  "name": "□-slide=pqrs==____",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "□-slide=pqrs==____",
+  "lines": [
+   "b₁' ─────────q'──────────→ c₂'",
+   "↑  \\                      /↑",
+   "│   \\                    / │",
+   "│    \\        □         /  │",
+   "│     \\                /   │",
+   "│      \\              /    │",
+   "│       \\            /     │",
+   "│        b₁ ──q──→ c₂      │",
+   "│        ↑         ↑       │",
+   "p'  □    p    □    r   □   r'",
+   "│        │         │       │",
+   "│        a₀ ──s──→ d₃      │",
+   "│       /            \\     │",
+   "│      /              \\    │",
+   "│     /       □        \\   │",
+   "│    /                  \\  │",
+   "│   /                    \\ │",
+   "│  /                      \\│",
+   "a₀' ─────────s'──────────→ d₃'"
+  ]
+ },
+ {
+  "name": "Triangleworm",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Triangleworm",
+  "lines": [
+   "b₁' ─────────q₁'──────────→ c₂'",
+   "↑  ^                       ^↑",
+   "│   e₁                   e₂ │",
+   "│    \\        □          /  │",
+   "│     \\                 /   │",
+   "│      \\               /    │",
+   "│       \\             /     │",
+   "│        b₁ ──q₁──→ c₂      │",
+   "│        ↑          ↑       │",
+   "p₀'  □   p₀         │       │",
+   "│        │          │       │",
+   "│        a₀ ──r₂──→ +  □    │",
+   "│       /                   │",
+   "│      /                    │",
+   "│     /                     │",
+   "│    /                      │",
+   "│   e₀                      │",
+   "│  v                        │",
+   "a₀' ─────────r₂'──────────→ +"
+  ]
+ },
+ {
+  "name": "Bigon-slide",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Bigon-slide",
+  "lines": [
+   "    ─────────────p₀'──────────────→",
+   "                    □",
+   "                 ──p₀──→",
+   "a₀' ──e₀⁻¹──→ a₀    ⬭    b₁ ──e₁──→ b₁'",
+   "                 ──q₁──→",
+   "                    □",
+   "    ─────────────q₁'──────────────→"
+  ]
+ },
+ {
+  "name": "Hexagon0134,Hexagon5124",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon0134,Hexagon5124",
+  "lines": [
+   "b₁ ──q₁──∙──r₂──→ d₃       b₁ ─────q₁─────→ c₂",
+   "↑                 ↑        ↑                ↑",
+   "p₀     ₀₁₃₄       s₃   ↦   u₅⁻¹ ∙ p₀  ₅₁₂₄  s₃ ∙ r₂⁻¹",
+   "│                 │        │                │",
+   "a₀ ──u₅──∙──t₄──→ e₄       f₅ ─────t₄─────→ e₄"
+  ]
+ },
+ {
+  "name": "Square↦Square0122",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square↦Square0122",
+  "lines": [
+   "b₁ ──q₁──→ c₂       b₁ ─────q₁──────→ c₂",
+   "↑          ↑        ↑                 ║",
+   "p₀   □     r₂   ↦   p₀     ₀₁₂₂       ║",
+   "│          │        │                 ║",
+   "a₀ ──s₃──→ d₃       a₀ ──s₃──∙──r₂──→ c₂"
+  ]
+ },
+ {
+  "name": "Hexagon",
+  "opts": {
+   "ascii": true,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon :ascii",
+  "lines": [
+   "     b1 --q1--> c2",
+   "    ^             \\",
+   "   p0              r2",
+   "  /                 v",
+   "a0        H          d3",
+   "  \\                 ^",
+   "   u5              s3",
+   "    v             /",
+   "     f5 --t4--> e4"
+  ]
+ },
+ {
+  "name": "Square0122",
+  "opts": {
+   "ascii": true,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square0122 :ascii",
+  "lines": [
+   "b1 -----q1------> c2",
+   "^                 ||",
+   "p0     0122       ||",
+   "|                 ||",
+   "a0 --s3--.--r2--> c2"
+  ]
+ },
+ {
+  "name": "Hexagon.2Square",
+  "opts": {
+   "ascii": true,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon.2Square :ascii",
+  "lines": [
+   "     b1 --q1--> c2 --v--> g6",
+   "    ^             \\         \\",
+   "   p0              r2  S     x",
+   "  /                 v         v",
+   "a0        H          d3 --w--> h7",
+   "  \\                 ^",
+   "   u5              s3",
+   "    v             /",
+   "     f5 --t4--> e4"
+  ]
+ },
+ {
+  "name": "Squareworm",
+  "opts": {
+   "ascii": true,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Squareworm :ascii",
+  "lines": [
+   "b1' ---------q1'----------> c2'",
+   "^  ^                       ^^",
+   "|   e1                   e2 |",
+   "|    \\        S          /  |",
+   "|     \\                 /   |",
+   "|      \\               /    |",
+   "|       \\             /     |",
+   "|        b1 --q1--> c2      |",
+   "|        ^          ^       |",
+   "p0'  S   p0         r2  S   r2'",
+   "|        |          |       |",
+   "|        a0 --s3--> d3      |",
+   "|       /             \\     |",
+   "|      /               \\    |",
+   "|     /       S         \\   |",
+   "|    /                   \\  |",
+   "|   e0                   e3 |",
+   "|  v                       v|",
+   "a0' ---------s3'----------> d3'"
+  ]
+ },
+ {
+  "name": "Bigon=pp0111",
+  "opts": {
+   "ascii": true,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Bigon=pp0111 :ascii",
+  "lines": [
+   "b1 ========== b1",
+   "^  -------+   ||",
+   "p  ----+  |   ||",
+   "|  -+  |  |   ||",
+   "a0 ----p----> b1"
+  ]
+ },
+ {
+  "name": "Hexagon/03",
+  "opts": {
+   "ascii": true,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon/03 :ascii",
+  "lines": [
+   "     b1 --q1--> c2",
+   "    ^             \\",
+   "   p0     H1       r2",
+   "  /                 v",
+   "a0 -------H=-------> d3",
+   "  \\                 ^",
+   "   u5     H2       s3",
+   "    v             /",
+   "     f5 --t4--> e4"
+  ]
+ },
+ {
+  "name": "Hexagon",
+  "opts": {
+   "ascii": false,
+   "ortho": true,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon :ortho",
+  "lines": [
+   "b₁ ──q₁──→ c₂",
+   "↑          │",
+   "p₀         r₂",
+   "│          ↓",
+   "a₀   ⬡     d₃",
+   "│          ↑",
+   "u₅         s₃",
+   "↓          │",
+   "f₅ ──t₄──→ e₄"
+  ]
+ },
+ {
+  "name": "Pentagon",
+  "opts": {
+   "ascii": false,
+   "ortho": true,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Pentagon :ortho",
+  "lines": [
+   "b₁ ──q₁──→ c₂",
+   "↑          ↑",
+   "p₀         │",
+   "│          │",
+   "a₀  ⬠      r₂",
+   "│          │",
+   "t₄         │",
+   "↓          │",
+   "e₄ ──s₃──→ d₃"
+  ]
+ },
+ {
+  "name": "Hexagon.2Square",
+  "opts": {
+   "ascii": false,
+   "ortho": true,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon.2Square :ortho",
+  "lines": [
+   "b₁ ──q₁──→ c₂ ──v──→ g₆",
+   "↑          │         │",
+   "p₀         r₂   □    x",
+   "│          ↓         ↓",
+   "a₀   ⬡     d₃ ──w──→ h₇",
+   "│          ↑",
+   "u₅         s₃",
+   "↓          │",
+   "f₅ ──t₄──→ e₄"
+  ]
+ },
+ {
+  "name": "Square0122",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": true,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square0122 :info",
+  "lines": [
+   "b₁ ─────q₁──────→ c₂",
+   "↑                 ║",
+   "p₀     ₀₁₂₂       ║",
+   "│                 ║",
+   "a₀ ──s₃──∙──r₂──→ c₂",
+   "",
+   "(2,2)-gon, boundary p₀∙q₁∙r₂⁻¹∙s₃⁻¹ does not cancel; view with 4 corners, lift 0 1 2 2 4, degree 1"
+  ]
+ },
+ {
+  "name": "Hexagon",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": true,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon :info",
+  "lines": [
+   "     b₁ ──q₁──→ c₂",
+   "    ^             \\",
+   "   p₀              r₂",
+   "  /                 v",
+   "a₀        ⬡          d₃",
+   "  \\                 ^",
+   "   u₅              s₃",
+   "    v             /",
+   "     f₅ ──t₄──→ e₄",
+   "",
+   "(3,3)-gon, boundary p₀∙q₁∙r₂∙s₃⁻¹∙t₄⁻¹∙u₅⁻¹ does not cancel"
+  ]
+ },
+ {
+  "name": "Bigon=pp",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": true,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Bigon=pp :info",
+  "lines": [
+   "   ──p──→",
+   "a₀        b₁",
+   "   ──p──→",
+   "",
+   "(1,1)-gon, boundary p∙p⁻¹ cancels, so it commutes for all values"
+  ]
+ },
+ {
+  "name": "Square={X a u (v ▸ c)}{a longer label here}rs",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 8
+  },
+  "input": "Square={X a u (v ▸ c)}{a longer label here}rs :legend=8",
+  "lines": [
+   "b₁ ──β──→ c₂",
+   "↑         ↑",
+   "α    □    r",
+   "│         │",
+   "a₀ ──s──→ d₃",
+   "",
+   "α = X a u (v ▸ c)",
+   "β = a longer label here"
+  ]
+ },
+ {
+  "name": "Square={X a u (v ▸ c) ∙ Y b w (u ▸ d) ∙ more}qrs",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 16,
+   "legend": 0
+  },
+  "input": "Square={X a u (v ▸ c) ∙ Y b w (u ▸ d) ∙ more}qrs :wrap=16",
+  "lines": [
+   "                b₁ ──q──→ c₂",
+   "  X a u (v ▸ c) ↑         ↑",
+   "∙ Y b w (u ▸ d) │    □    r",
+   "         ∙ more │         │",
+   "                a₀ ──s──→ d₃"
+  ]
+ },
+ {
+  "name": "Bigon=pp:dots",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 2,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Bigon=pp:dots :chords=2",
+  "lines": [
+   "   ─────p──────→",
+   "a₀     ·   ·     b₁",
+   "   ─────p──────→"
+  ]
+ },
+ {
+  "name": "Sqare",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Sqare",
+  "error": true,
+  "message": "a name starts with a shape: Monogon (○), Bigon (⬭), Triangle (△), Square (□), Pentagon (⬠), Hexagon (⬡), Heptagon, Octagon, Nonagon, Decagon, or n+m for n source and m target edges, e.g. Square0122, 3+4"
+ },
+ {
+  "name": "Squarex",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Squarex",
+  "error": true,
+  "message": "after Square write nothing (the shape), 2 to 10 digits (a view, e.g. Square0123), .ij (a two-corner view, e.g. Square.02), . or .. (the hub), or .kSquare / .kBigon (paste onto edge k), or ijkl.kSquare (paste onto a side of a view), or /ij (a chord), or =labels (name the edges, e.g. Bigon=pp); see --help"
+ },
+ {
+  "name": "Square01",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square01",
+  "lines": [
+   "   ──────────p₀──────────→",
+   "a₀           ₀₁            b₁",
+   "   ──s₃──∙──r₂──∙──q₁⁻¹──→"
+  ]
+ },
+ {
+  "name": "Square0213",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square0213",
+  "error": true,
+  "message": "the corners must be met in order going once round the square: forwards for a view (digits increase, wrapping past 3 back to 0 at most once), e.g. Square0123, or backwards for a reflected view (digits decrease, wrapping past 0 back to 3 at most once), e.g. Square0321; going round more than once does not preserve commutativity"
+ },
+ {
+  "name": "Square.09",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square.09",
+  "error": true,
+  "message": "a two-corner view joins two vertices (a=0 b=1 c=2 d=3), e.g. Square.02"
+ },
+ {
+  "name": "Hexagon/01",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon/01",
+  "error": true,
+  "message": "a chord /ij joins two vertices of the hexagon that are not neighbours (a=0 b=1 c=2 d=3 e=4 f=5), e.g. Hexagon/03; bigons and triangles have none"
+ },
+ {
+  "name": "Hexagon@7",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon@7",
+  "error": true,
+  "message": "a rotation @m turns the hexagon by m vertices, 0 ≤ m < 6, e.g. Hexagon@1"
+ },
+ {
+  "name": "Square=pq",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square=pq",
+  "error": true,
+  "message": "the square has 4 edges, so =… takes 4 labels, edge 0 first, e.g. Square=pqrs"
+ },
+ {
+  "name": "Square.1Triangle",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square.1Triangle",
+  "error": true,
+  "message": "only a square (Square, □) or a bigon (Bigon, ⬭) can be pasted, e.g. Square.0Square"
+ },
+ {
+  "name": "Hexagon0235.1Square",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Hexagon0235.1Square",
+  "error": true,
+  "message": "edge 1 (q₁) is not a whole side of this view, so nothing can be pasted onto it; the edges that are whole sides are: r₂, u₅"
+ },
+ {
+  "name": "Bigon.0Square",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Bigon.0Square",
+  "error": true,
+  "message": "only a bigon can be pasted onto a bigon, e.g. Bigon.0Bigon"
+ },
+ {
+  "name": "Square.1Square.2Square",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square.1Square.2Square",
+  "error": true,
+  "message": "chained pastes stack outward from one edge, so every piece takes the same edge, e.g. Square.2Square.2Square"
+ },
+ {
+  "name": "Triangle/02",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Triangle/02",
+  "error": true,
+  "message": "a chord /ij joins two vertices of the triangle that are not neighbours (a=0 b=1 c=2), e.g. Hexagon/03; bigons and triangles have none"
+ },
+ {
+  "name": "Square0122.0Square",
+  "opts": {
+   "ascii": false,
+   "ortho": false,
+   "info": false,
+   "chords": 3,
+   "wrap": 32,
+   "legend": 0
+  },
+  "input": "Square0122.0Square",
+  "lines": [
+   "f₅ ──w──→ b₁ ─────q₁──────→ c₂",
+   "↑         ↑                 ║",
+   "x    □    p₀     ₀₁₂₂       ║",
+   "│         │                 ║",
+   "e₄ ──v──→ a₀ ──s₃──∙──r₂──→ c₂"
+  ]
+ }
+]
