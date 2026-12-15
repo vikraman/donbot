@@ -9,7 +9,7 @@ export type Value = number | string | Value[]
 type Kind = 'num' | 'word' | 'quote' | 'var' | 'op' | 'neg' | '[' | ']' | '(' | ')'
 interface Token { kind: Kind, text: string, line: number }
 
-export const LOGO_LIMITS = { steps: 200000, depth: 500, ms: 1000, printed: 200 }
+export const LOGO_LIMITS = { steps: 200000, depth: 500, ms: 1000, printed: 200, size: 10000 }
 
 // tokens
 
@@ -187,7 +187,7 @@ class Interp {
   print (s: string): void {
     const out = this.turtle.printed
     if (out.length >= this.limits.printed) this.fail(undefined, `more than ${this.limits.printed} printed lines`)
-    out.push(s)
+    out.push(s.length > 2000 ? `${s.slice(0, 2000)}…` : s)
   }
 
   tick (at: Token): void {
@@ -488,7 +488,7 @@ def('distance', 1, ([p], it, at) => {
   return Math.hypot(x - it.turtle.x, y - it.turtle.y)
 })
 def('hideturtle ht showturtle st', 0, () => undefined)
-def('label', 1, ([v], it) => { it.turtle.label(show(v!)); return undefined })
+def('label', 1, ([v], it, at) => { it.turtle.label(capped(show(v!), it, at, 'label')); return undefined })
 def('arrow', 0, (_, it) => { it.turtle.arrow(); return undefined })
 def('cell', 0, (_, it) => { it.turtle.cell(); return undefined })
 def('ascii', 0, (_, it) => { it.turtle.useAscii(); return undefined })
@@ -658,11 +658,23 @@ def('item', 2, ([n, a], it, at) => {
   return xs[i - 1]!
 })
 def('count', 1, ([a]) => Array.isArray(a) ? a.length : chars(a!).length)
-def('list', 2, args => args, true)
-def('sentence se', 2, args => args.flatMap(x => Array.isArray(x) ? x : [x]), true)
-def('word', 2, args => args.map(x => show(x)).join(''), true)
-def('fput', 2, ([a, b], it, at) => [a!, ...it.list(b, at, 'fput')])
-def('lput', 2, ([a, b], it, at) => [...it.list(b, at, 'lput'), a!])
+// growth stays bounded
+const capped = <T extends Value[] | string>(v: T, it: Interp, at: Token, who: string): T => {
+  if (v.length > it.limits.size) it.fail(at, `${who} made something longer than ${it.limits.size}`)
+  return v
+}
+const sizeOf = (v: Value | undefined): number => Array.isArray(v) || typeof v === 'string' ? v.length : 1
+def('list', 2, (args, it, at) => capped(args, it, at, 'list'), true)
+def('sentence se', 2, (args, it, at) => {
+  if (args.reduce<number>((n, x) => n + sizeOf(x), 0) > it.limits.size) it.fail(at, `sentence made something longer than ${it.limits.size}`)
+  return args.flatMap(x => Array.isArray(x) ? x : [x])
+}, true)
+def('word', 2, (args, it, at) => {
+  if (args.reduce<number>((n, x) => n + (Array.isArray(x) ? it.limits.size : show(x).length), 0) > it.limits.size) it.fail(at, `word made something longer than ${it.limits.size}`)
+  return args.map(x => show(x)).join('')
+}, true)
+def('fput', 2, ([a, b], it, at) => capped([a!, ...it.list(b, at, 'fput')], it, at, 'fput'))
+def('lput', 2, ([a, b], it, at) => capped([...it.list(b, at, 'lput'), a!], it, at, 'lput'))
 def('pick', 1, ([a], it, at) => {
   const xs = Array.isArray(a) ? a : chars(a!)
   if (!xs.length) it.fail(at, 'pick from empty')

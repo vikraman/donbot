@@ -78,6 +78,12 @@ describe('logo', () => {
     assert.throws(() => runLogo('forever [make "x 1]'), /steps/)
   })
 
+  it('caps how big words and lists grow', () => {
+    throws('make "x "ab repeat 40 [make "x word :x :x]', /word made something longer than 10000/)
+    throws('make "x [a] repeat 25 [make "x se :x :x]', /sentence made something longer/)
+    throws('label "' + 'x'.repeat(10001), /label made something longer/)
+  })
+
   it('keeps hyphenated names and bar-quoted words', () => {
     assert.deepEqual(printed('to draw-it\nprint "|a b|\nend\ndraw-it'), ['a b'])
     assert.deepEqual(tokenize('a-b - c').map(t => t.kind), ['word', 'op', 'word'])
