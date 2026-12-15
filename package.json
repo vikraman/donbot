@@ -13,6 +13,7 @@
     "enhance": "node contrib/enhance.ts",
     "turtle": "node contrib/turtle.ts",
     "poly": "node contrib/poly.ts",
+    "cli:install": "bin=${BIN:-$HOME/.local/bin}; mkdir -p \"$bin\" && for t in enhance poly turtle; do chmod +x contrib/$t.ts && ln -sfn \"$PWD/contrib/$t.ts\" \"$bin/$t\" && echo \"$bin/$t\"; done",
     "typecheck": "tsc --noEmit",
     "lint": "npm --prefix lint ci --silent && lint/node_modules/.bin/eslint -c lint/eslint.config.js .",
     "test": "npm run typecheck && node --test tests/*.ts"
