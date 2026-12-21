@@ -30,6 +30,8 @@ export interface Glyphs {
   eq: string
   maps: string
   hidden: string
+  // hidden vertices drawn as (name)
+  named?: boolean
 }
 
 export const UNICODE: Glyphs = {
@@ -100,7 +102,8 @@ export const ERRORS: Record<string, string> = {
     + 'right, straight up or down, or at 45°, without crossing other edges; try the other layout (:poly or :ortho)',
   label: "couldn't fit the label {label} anywhere; try :ortho, :legend or a shorter label",
   chords: 'the number of dotted lines per pair must be a positive integer, e.g. :chords=3',
-  groups: 'only pastes and wormholes take | groups: one per pasted piece, or inner | outer | corners for a wormhole',
+  groups: 'a shape or view takes one | group of vertex names, a paste one per pasted piece, a wormhole inner | outer | corners',
+  verts: 'the {shape} has {n} vertices, so its | group takes {n} names, vertex 0 first, e.g. {Shape} {spaced} | a b c d',
   worm_groups: "a wormhole or slide takes up to three label groups, inner | outer | corners, e.g. Squareworm p q r s | p' q' r' s'",
   worm_env: 'each label group of a {shape} wormhole takes {n} labels, edge or corner 0 first, e.g. {Shape}worm {spaced}',
   worm_layout: 'the {shape} is drawn with a bent or diagonal edge, so it cannot be framed by a wormhole',
@@ -133,8 +136,11 @@ export const split2 = (s: string): [string, string] => {
   return [cs.slice(0, best).join(''), cs.slice(best + 1).join('')]
 }
 
+// a vertex inside a composite side
+export const hid = (g: Glyphs, v: string): string => g.named ? `(${v})` : g.hidden
+
 export const vlabel = (g: Glyphs, parts: readonly string[]): string =>
-  parts.map((p, i) => i % 2 === 0 ? p : g.hidden).join(' ')
+  parts.map((p, i) => i % 2 === 0 ? p : hid(g, p)).join(' ')
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -180,7 +186,7 @@ export const long = (parts: readonly string[] | null | undefined): boolean =>
 
 export const hcore = (g: Glyphs, parts: readonly string[], dashes = 2): string => {
   const h = g.h.repeat(dashes)
-  return h + parts.map((p, i) => i % 2 === 0 ? p : g.hidden).join(h) + h + g.head
+  return h + parts.map((p, i) => i % 2 === 0 ? p : hid(g, p)).join(h) + h + g.head
 }
 
 export const hwidth = (g: Glyphs, parts: readonly string[]): number => parts.length ? width(hcore(g, parts)) : 0

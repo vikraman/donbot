@@ -25,6 +25,8 @@ export interface Item {
   syms: Sym[]
   suffix: Suffix
   styles: string[]
+  // vertex names, vertex 0 first
+  verts?: (string | null)[] | null
 }
 
 export const STYLES = ['ortho', 'poly', 'plain', 'dots', 'routes', 'legend', 'vtext'] as const
@@ -335,6 +337,13 @@ export const toLabel = (atom: string): Label => {
   return [t, true]
 }
 
+// vertex names of one | group, _ for the default
+export const vertNames = (s: string): (string | null)[] =>
+  atoms(s).map(a => {
+    const t = unwrap(a)
+    return t === '_' ? null : t
+  })
+
 // labels of one | group, implicit {…} skipped
 export const groupLabels = (s: string): Label[] =>
   atoms(s).filter(a => !a.startsWith('{') && !a.startsWith('⦃')).map(toLabel)
@@ -425,6 +434,16 @@ const fillItem = (item: Item, rest: string, opts: Options): void => {
     return kept.join(' ')
   })
   const [base, ...extra] = groups.map(g => groupLabels(g))
+  const s0 = item.suffix
+  if (extra.length && (s0.kind === 'shape' || (s0.kind === 'view' && !s0.paste))) {
+    if (base?.length) {
+      if (item.envs.length && item.envs[0]) fail('env', { shape: item.shape, Shape: item.shape, n: '?', spaced: 'p q r s', letters: 'pqrs' })
+      item.envs[0] = base
+    }
+    if (extra.length > 1) fail('groups')
+    item.verts = vertNames(groups[1]!)
+    return
+  }
   if (base?.length) {
     if (item.envs.length && item.envs[0]) fail('env', { shape: item.shape, Shape: item.shape, n: '?', spaced: 'p q r s', letters: 'pqrs' })
     item.envs[0] = base

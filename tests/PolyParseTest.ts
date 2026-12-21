@@ -58,8 +58,33 @@ describe('poly input', () => {
     assert.deepEqual(item!.envs[2], [['e', true], ['f', true], ['g', true], ['h', true]])
   })
 
-  it('rejects groups on plain shapes', () => {
-    assert.equal(parsePoly('Square p q r s | a').errors.length, 1)
+  it('reads vertex names on shapes and views', () => {
+    const item = parsePoly('Square p q r s | w (f x) _ z').pictures[0]![0]
+    assert.deepEqual(item!.envs[0], [['p', true], ['q', true], ['r', true], ['s', true]])
+    assert.deepEqual(item!.verts, ['w', 'f x', null, 'z'])
+    assert.deepEqual(parsePoly('Hexagon0235 | a b c d e f').pictures[0]![0]!.verts, ['a', 'b', 'c', 'd', 'e', 'f'])
+  })
+
+  it('rejects two vertex groups', () => {
+    assert.equal(parsePoly('Square p q r s | a b c d | e f g h').errors.length, 1)
+  })
+
+  it('draws vertex names in place of letters', () => {
+    const r = renderPoly('Square p q r s | w (f x) _ z')
+    assert.deepEqual(r.errors, [])
+    const pic = r.blocks[0]!.join('\n')
+    for (const v of ['w', 'f x', 'c₂', 'z']) assert.ok(pic.includes(v), v)
+    assert.ok(!pic.includes('a₀'))
+  })
+
+  it('draws hidden vertices as (name) when named', () => {
+    const named = renderPoly('Hexagon2350 p q r s t u | A B C D E F').blocks[0]!.join('\n')
+    assert.ok(named.includes('(B)') && named.includes('(E)'))
+    assert.ok(!renderPoly('Hexagon2350 p q r s t u').blocks[0]!.join('\n').includes('('))
+  })
+
+  it('rejects the wrong number of vertex names', () => {
+    assert.equal(renderPoly('Square p q r s | a').errors.length, 1)
   })
 
   it('keeps global options global and styles per item', () => {

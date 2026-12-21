@@ -57,6 +57,7 @@ export const POLY_HELP: Record<string, string> = {
     "• Agda's `{…}` arguments are skipped, and anything before the shape name is ignored, so you can paste a type straight from your file; lines without a shape carry on the one before",
     "• a short form works too: `Square=pq-r_` (one letter per edge, `-` for backwards, `'` for primes, `_` for refl, `{…}` around longer labels)",
     '• `α≔(X a u)` draws α and explains it under the picture; `:legend` does this for every long label',
+    '• a `|` group after the labels of a shape or view names its vertices, vertex 0 first: `poly Square p q r s | w x y z`; `_` keeps a default name',
     'Vertices joined by equal labels or by refl get the same name.'
   ].join('\n'),
   pastes: [

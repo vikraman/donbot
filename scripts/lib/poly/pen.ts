@@ -3,7 +3,7 @@
 import { Turtle, type Dir } from '../turtle/turtle.ts'
 import type { Canvas, Cell } from '../turtle/canvas.ts'
 import { width } from '../text/width.ts'
-import { chars, fail, fdiv, glyphs, harrow, harrowFit, LabelError, long, split2, stack, vlabel, type Glyphs } from './labels.ts'
+import { chars, fail, fdiv, glyphs, harrow, harrowFit, hid, LabelError, long, split2, stack, vlabel, type Glyphs } from './labels.ts'
 
 // vertex keys: corner numbers, '+', pasted names, new:k
 export type VKey = string
@@ -81,7 +81,7 @@ export class Sheet {
     const { dashes, pad } = harrowFit(g, parts, W)
     let off = fdiv(pad, 2) + dashes
     parts.forEach((p, i) => {
-      const text = i % 2 === 0 ? p : g.hidden
+      const text = i % 2 === 0 ? p : hid(g, p)
       this.t.write(r, c0 + off, text)
       off += width(text) + dashes
     })

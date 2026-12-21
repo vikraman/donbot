@@ -11,11 +11,15 @@ export { defaults, type Options } from './parse.ts'
 
 export const GREEK = 'αβγδεζηθικλμνξοπρστυφχψω'
 
-const scene = (g: Glyphs, P: Polygon, env: Env, syms: Item['syms']): Scene => {
+const scene = (g: Glyphs, P: Polygon, env: Env, syms: Item['syms'], verts: Item['verts'] = null): Scene => {
   let sc = new Scene(g, P, identity(P.N))
   if (env !== null) {
     if (env.length !== P.N) fail('env', sc.fields())
     sc = sc.with({ env })
+  }
+  if (verts) {
+    if (verts.length !== P.N) fail('verts', sc.fields())
+    sc = sc.with({ verts })
   }
   for (const s of syms) {
     if (s[0] === 'rotate' && s[1] >= P.N) fail('rotate', sc.fields())
@@ -57,7 +61,8 @@ export const renderItem = (base: Draw, item: Item): Drawn => {
     else if (style === 'vtext') draw.vtext = true
     else if (style !== 'legend') draw.style = style
   }
-  const sc = scene(draw.g, P, envs[0] ?? null, item.syms)
+  if (item.verts) draw.g = { ...draw.g, named: true }
+  const sc = scene(draw.g, P, envs[0] ?? null, item.syms, item.verts ?? null)
   if (envs.length > (s.kind === 'worm' ? 3 : 1)) fail('worm_groups')
   switch (s.kind) {
     case 'worm':

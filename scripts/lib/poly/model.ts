@@ -125,15 +125,18 @@ export class Scene {
   env: readonly Label[] | null
   private folded?: number[] | null
 
-  constructor (g: Glyphs, base: Polygon, sym: Reading, env: readonly Label[] | null = null) {
+  verts: readonly (string | null)[] | null
+
+  constructor (g: Glyphs, base: Polygon, sym: Reading, env: readonly Label[] | null = null, verts: readonly (string | null)[] | null = null) {
     this.g = g
     this.base = base
     this.sym = sym
     this.env = env
+    this.verts = verts
   }
 
-  with (o: { g?: Glyphs, sym?: Reading, env?: readonly Label[] | null }): Scene {
-    return new Scene(o.g ?? this.g, this.base, o.sym ?? this.sym, o.env === undefined ? this.env : o.env)
+  with (o: { g?: Glyphs, sym?: Reading, env?: readonly Label[] | null, verts?: readonly (string | null)[] | null }): Scene {
+    return new Scene(o.g ?? this.g, this.base, o.sym ?? this.sym, o.env === undefined ? this.env : o.env, o.verts === undefined ? this.verts : o.verts)
   }
 
   sub (n: number): string {
@@ -145,9 +148,10 @@ export class Scene {
     const f = this.fold()
     if (f) {
       const c = f[mod(this.sym.at(x), N)]!
-      return VERTS[c]! + this.sub(c)
+      return this.verts?.[c] ?? VERTS[c]! + this.sub(c)
     }
-    return VERTS[mod(this.sym.at(x), N)]! + this.sub(mod(x, N))
+    const b = mod(this.sym.at(x), N)
+    return this.verts?.[b] ?? VERTS[b]! + this.sub(mod(x, N))
   }
 
   // vertex classes the labels identify, by first visit
