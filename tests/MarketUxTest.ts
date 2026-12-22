@@ -406,6 +406,27 @@ describe('Market controls', () => {
     assert.ok(bob)
   })
 
+  it('should say a button trade where the button was pressed', async () => {
+    const { robot } = state
+    const { client, outs, edits, alice, bob } = await discord()
+    const elsewhere: Outgoing[] = []
+    inGuild(robot, 'g1', ['lounge'], 'casual')
+    Object.assign(client.channels.cache.get('lounge') as object, {
+      send: async (o: Outgoing) => { elsewhere.push(o); return { id: `e-${elsewhere.length}` } },
+      messages: { edit: async (id: string, o: Outgoing) => { edits.push({ id, ...o }) } }
+    })
+    await say(robot, alice, OPEN)
+    await say(robot, bob, 'market #1', 'lounge')
+    assert.deepEqual(labels(elsewhere[0]!), ['Bet YES', 'Bet NO', 'Sell', 'Chart', 'Trades', 'Watch'])
+    const before = outs.length
+    await interact(client, 'ctl|market|no|e-1', 'u2', undefined, { amount: '10' })
+    assert.equal(elsewhere[1]!.content, '💬 bob bet D$10 on NO. NO 50% → 55% ▄▅')
+    assert.equal(elsewhere[1]!.reply!.messageReference, 'e-1')
+    // both cards redrawn, nothing said back home
+    assert.deepEqual(edits.map(e => e.id).sort(), ['c-1', 'e-1'])
+    assert.equal(outs.length, before)
+  })
+
   it('should answer buttons privately and reactions in the channel', async () => {
     const { robot } = state
     const { client, outs, alice, bob } = await discord()

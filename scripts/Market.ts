@@ -1222,9 +1222,14 @@ export default async (robot: Robot) => {
 
   const GONE = "I can't find that market any more."
 
-  // button trades get a public line too
-  const traded = async (done: Done): Promise<string> => {
-    if (done.market && done.news) await post(done.market, done.news)
+  // button trades get a public line where they were made
+  const traded = async (ctx: ControlContext, done: Done): Promise<string> => {
+    const market = done.market
+    if (!market || !done.news) return done.text
+    await anchors.postAnchored(robot, ctx.room, done.news, { ...pointer(market, ctx.room), feature: 'market', replyTo: ctx.messageId })
+    // a card elsewhere than the anchor
+    if (ctx.messageId !== market.anchor) void editMessage(robot, ctx.room, ctx.messageId, card(market), { components: buttons(market) })
+    if (done.moved) await announce(market, done.moved, ctx.room)
     return done.text
   }
 
@@ -1242,7 +1247,7 @@ export default async (robot: Robot) => {
     const capped = ctx.values.limit?.match(/^(\d{1,2}(?:\.\d+)?)\s*%?$/)
     if (ctx.values.limit && !capped) return `"${ctx.values.limit}" isn't a price. Try something like 80%.`
     const note = ctx.values.note ? plain(ctx.values.note.slice(0, MAX_REASON)) : undefined
-    return traded(await doBuy(at.store, ctx.userId, ctx.room, at.market.id, outcome, cents(Number(amount[1])), { limit: capped ? Number(capped[1]) / 100 : undefined, note }))
+    return traded(ctx, await doBuy(at.store, ctx.userId, ctx.room, at.market.id, outcome, cents(Number(amount[1])), { limit: capped ? Number(capped[1]) / 100 : undefined, note }))
   }
 
   const betForm = (side: string) => (anchor: anchors.Anchor) => ({ title: `Bet ${side} on #${anchor.ref}`, fields: [amountField, limitField, noteField] })
@@ -1277,7 +1282,7 @@ export default async (robot: Robot) => {
           if (!what) return `"${ctx.values.what}" isn't something I can sell. Try all, 5 (shares) or D$5.`
           const outcome = ctx.values.outcome ? M.matchOutcome(at.market, ctx.values.outcome) : undefined
           if (ctx.values.outcome && outcome === undefined) return `#${at.market.id} has no outcome "${ctx.values.outcome}". Pick one of: ${at.market.options.join(', ')}.`
-          return traded(doSell(at.store, ctx.userId, at.market.id, quantityOf(what, 1), outcome))
+          return traded(ctx, doSell(at.store, ctx.userId, at.market.id, quantityOf(what, 1), outcome))
         }
       },
       {
