@@ -278,6 +278,27 @@ describe('Market ux', () => {
     await say(robot, bob, 'markets')
     assert.match(sent[0]!, /^#1 will it snow\? — YES 70% ▁█ · closes .+ · D\$50 by 1 · you hold 83\.17 YES$/)
   })
+
+  it('should hear a command reply that does not name the bot', async () => {
+    const { robot } = state
+    const { alice, bob } = users(robot)
+    sendReturnsIds(robot, 'm')
+    await say(robot, alice, OPEN)
+    const sent = collect(robot)
+    const plain = async (to: string | undefined, text: string) => {
+      withMessage(bob, { ...discordMessage('room', String(bob.id)), ...to ? { reference: { messageId: to } } : {} })
+      await robot.adapter.say(bob, text, 'room')
+      await tick()
+      withMessage(bob, undefined)
+    }
+    await plain('m-1', 'bet 10 on yes')
+    assert.match(sent[0]!, /^Bought 19\.09 YES shares on #1 for D\$10/)
+    // chatter and unanchored replies stay unheard
+    await plain('m-1', 'nice one')
+    await plain('elsewhere', 'bet 10 on yes')
+    await plain(undefined, 'bet 10 on yes')
+    assert.equal(sent.length, 1)
+  })
 })
 
 interface Outgoing {

@@ -1320,4 +1320,5 @@ export default async (robot: Robot) => {
     ]
   })
   installControls(robot)
+  anchors.hearReplies(robot, KIND, /^\s*(bet|buy|sell|preview|close|resolve|watch|unwatch|chart|graph|trades)\b/i)
 }

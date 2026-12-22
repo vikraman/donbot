@@ -56,6 +56,15 @@ export const repliedTo = (res: Response): string | undefined =>
 // the thing a reply is about
 export const replyAnchor = (robot: Robot, res: Response, kind: string): Anchor | undefined => anchorOf(robot, repliedTo(res), kind)
 
+// command replies need not name the bot
+export const hearReplies = (robot: Robot, kind: string, commands: RegExp) => {
+  robot.receiveMiddleware(({ response }) => {
+    const { text } = response.message
+    if (typeof text === 'string' && commands.test(text) && replyAnchor(robot, response, kind)) response.message.text = `${robot.name} ${text}`
+    return true
+  })
+}
+
 export const dropAnchors = (robot: Robot, kind: string, ref: string) => {
   const all = read(robot)
   const kept = Object.fromEntries(Object.entries(all).filter(([, a]) => a.kind !== kind || a.ref !== ref))
