@@ -7,8 +7,8 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 
 import { closeStore, loadIndex, wipe } from '../scripts/lib/agda/store.ts'
-import { setupRobot, collect, brainUser } from './helpers/setup.ts'
-import { tick } from './helpers/fakes.ts'
+import { setupRobot, collect, brainUser, sendReturnsIds } from './helpers/setup.ts'
+import { tick, withMessage } from './helpers/fakes.ts'
 import { indexSources } from '../scripts/Agda.ts'
 import { noRedis, useTestRedis } from './helpers/redis.ts'
 
@@ -121,6 +121,27 @@ describe('Agda', { skip: noRedis }, () => {
     assert.match(sent[0]!, /^Closest name: `isoToPath`/)
     const quoted = await ask('agda "iso path"')
     assert.ok(quoted[0]!.startsWith('`isoToPath`'))
+  })
+
+  it('pages from replies to the results', async () => {
+    sendReturnsIds(state.robot, 'm')
+    const first = await ask('agda "s"')
+    assert.match(first[0]!, /^\d+ names like `s`:/)
+    const id = Object.keys(state.robot.brain.get<Record<string, unknown>>('anchors')!).at(-1)!
+    const user = brainUser(state.robot, 'test-user', 'test-user')
+    const reply = async (text: string, to: string | null) => {
+      const sent = collect(state.robot)
+      withMessage(user, to ? { reference: { messageId: to } } : {})
+      await state.robot.adapter.say(user, text, 'test-room')
+      await tick(60)
+      withMessage(user, undefined)
+      return sent
+    }
+    assert.match((await reply('more', id))[0]!, /^More:\n\*\*6\.\*\* `/)
+    assert.match((await reply('2', id))[0]!, /^`[^`]+` · .*\n```agda\n/)
+    assert.deepStrictEqual(await reply('more', null), [])
+    assert.deepStrictEqual(await reply('2', 'elsewhere'), [])
+    assert.deepStrictEqual(await reply('more please', id), [])
   })
 
   it('pages with agda more', async () => {

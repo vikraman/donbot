@@ -4,7 +4,7 @@
 // Commands:
 //   hubot agda <name|type|pattern> - Searches Agda libraries, e.g. agda isProp A -> isSet A or agda sym (p . q) = ? . ?.
 //   hubot agda help [types|patterns|filters|examples] - Shows how to search, with examples.
-//   hubot agda more - Shows the next results.
+//   hubot agda more - Shows the next results. Replying `more` or a result's number to the results does the same.
 //   hubot agda <n> - Shows result n of the last search in full, and why it matched.
 //   hubot agda libs - Lists the indexed libraries.
 //   hubot agda reindex - Reloads the index (owner only).
@@ -16,6 +16,8 @@ import { ascii } from './lib/agda/fold.ts'
 import { diagnose, displayType, lookupName, MAX_QUERY, searchAbout, searchNames, searchType, splitFilters, splitParts, urlFor, type Hit } from './lib/agda/search.ts'
 import { indexSize, libraries, loadIndex, refresh } from './lib/agda/store.ts'
 import { explain } from './lib/agda/explain.ts'
+import * as anchors from './lib/anchors.ts'
+import { required } from './lib/match.ts'
 import { isOwner, OWNER_ONLY } from './lib/owner.ts'
 import { defineFeature } from './lib/features.ts'
 import { link as mdLink, plain } from './lib/markdown.ts'
@@ -28,6 +30,7 @@ const DEFAULT_LIBRARIES = ['cubical', 'stdlib', 'TypeTopology', 'categories', 'u
 const MANIFEST_MS = 30 * 1000
 const REFRESH_MS = 24 * 60 * 60 * 1000
 const PAGE = 5
+const KIND = 'agda'
 const MAX_TYPE = 300
 // discord's limit is 2000
 const MAX_MESSAGE = 1900
@@ -217,7 +220,7 @@ export default (robot: Robot) => {
     page.shown = shown + n
     const left = hits.length - page.shown
     const footer = `\n_${left > 0 ? `${left} more: \`agda more\` · ` : ''}\`agda ${shown + 1}\` shows one in full and why it matched_`
-    await res.send(`${header}${body}${footer}`)
+    anchors.anchorSent(robot, await res.send(`${header}${body}${footer}`), { kind: KIND, ref: res.message.room, room: res.message.room })
   }
 
   // no hits, and why
@@ -302,28 +305,37 @@ export default (robot: Robot) => {
     await show(res, page)
   }
 
+  // the next page, or one result in full
+  const follow = async (res: Response, word: string) => {
+    const first = 'search first, e.g. `agda isProp A -> isSet A`'
+    const page = pages.get(res.message.room)
+    if (word === 'more') {
+      if (!page) return res.send(`Nothing to show yet, ${first}.`)
+      if (page.shown >= page.hits.length) return res.send(page.hits.length === 1 ? 'That was the only result.' : `That's all ${page.hits.length}.`)
+      return show(res, page)
+    }
+    const h = page?.hits[Number(word) - 1]
+    if (!page) return res.send(`Nothing to show yet, ${first}, then \`agda 1\`.`)
+    if (!h) return res.send(`There's no result ${word}, the last search found ${page.hits.length}.`)
+    // explain type matches
+    const why = await explain(h, page.query).catch(() => [] as string[])
+    return res.send(single(h, '', why))
+  }
+
+  anchors.hearReplies(robot, KIND, /^\s*(more|\d+)\s*$/i)
+
+  // only as a reply to a page of results
+  robot.respond(/(more|\d+)$/i, { id: 'agda.reply' }, async res => {
+    if (anchors.replyAnchor(robot, res, KIND)) await follow(res, required(res.match, 1).toLowerCase())
+  })
+
   robot.respond(/agda(?:\s+([\s\S]*?))?\s*$/i, { id: 'agda.search' }, async res => {
     const q = (res.match[1] ?? '').replace(/\s+/g, ' ').trim()
     const word = q.toLowerCase()
     const topic = /^help\s+(\S+)$/.exec(word)?.[1]
     if (!q || word === 'help' || word === '?') return res.send(help())
     if (topic) return res.send(TOPICS.includes(topic) ? help(topic) : `There's no help on \`${code(topic)}\`, try ${TOPICS.map(t => `\`agda help ${t}\``).join(', ')}.`)
-    const first = 'search first, e.g. `agda isProp A -> isSet A`'
-    if (word === 'more') {
-      const page = pages.get(res.message.room)
-      if (!page) return res.send(`Nothing to show yet, ${first}.`)
-      if (page.shown >= page.hits.length) return res.send(page.hits.length === 1 ? 'That was the only result.' : `That's all ${page.hits.length}.`)
-      return show(res, page)
-    }
-    if (/^\d+$/.test(word)) {
-      const page = pages.get(res.message.room)
-      const h = page?.hits[Number(word) - 1]
-      if (!page) return res.send(`Nothing to show yet, ${first}, then \`agda 1\`.`)
-      if (!h) return res.send(`There's no result ${word}, the last search found ${page.hits.length}.`)
-      // explain type matches
-      const why = await explain(h, page.query).catch(() => [] as string[])
-      return res.send(single(h, '', why))
-    }
+    if (word === 'more' || /^\d+$/.test(word)) return follow(res, word)
     if (word === 'libs') {
       await loaded
       return res.send(libsText(failure))
