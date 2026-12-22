@@ -14,10 +14,12 @@
 //   standup: DONE: <..> NEXT: <..> BLOCKERS: <..> DISCUSS: <..> - Checks in, one section per line or inline. Re-posting replaces your check-in.
 //
 // Notes:
+//   A plain reply to the standup prompt checks in too, no `standup:` needed, and the prompt has a Check in form.
+//   Replying `skip` (or the 🏖️ button) sits this round out: no ping, and your streak is paused.
 //   The schedule uses the timezone of whoever set it (see `my timezone is`). Streaks count weeks.
 //
 
-import type { Robot, Response } from 'hubot'
+import type { Robot, Response, TextMessage } from 'hubot'
 
 import { formatDuration } from './lib/duration.ts'
 import { logEvent } from './lib/eventLog.ts'
@@ -25,7 +27,9 @@ import { defineLines } from './lib/lines.ts'
 import { required } from './lib/match.ts'
 import { mentionFor } from './lib/mention.ts'
 import { canManage, MANAGE_ONLY } from './lib/permissions.ts'
-import { postToRoom } from './lib/rooms.ts'
+import { postFiles, postToRoom } from './lib/rooms.ts'
+import * as anchors from './lib/anchors.ts'
+import { buttonRows, defineControls, installControls } from './lib/controls.ts'
 import { scheduler } from './lib/schedule.ts'
 import { freezeStreak, recordStreak } from './lib/streak.ts'
 import { DAY_MS, describeRepeat, formatWhen, HOUR_MS, MINUTE_MS } from './lib/time.ts'
@@ -68,6 +72,8 @@ interface StandupJob {
   // the next prompt is skipped, once
   skip?: boolean
 }
+
+const KIND = 'standup'
 
 const roundKey = (room: string): string => `standup:round:${room}`
 // pre-round daily state
@@ -205,6 +211,12 @@ export default async (robot: Robot) => {
     await postToRoom(robot, room, summaryText(round, room), 'standup')
   }
 
+  // prompts take replies and buttons
+  const ask = async (room: string, text: string, pings: string[] = []) => {
+    const sent = await postFiles(robot, room, text, [], { feature: 'standup', pings, components: buttonRows(KIND) })
+    anchors.anchorSent(robot, sent, { kind: KIND, ref: room, room })
+  }
+
   const summaries = scheduler<StandupJob>(robot, 'standup-summary', async job => { await summarize(job.data.room) })
 
   const reminders = scheduler<StandupJob>(robot, 'standup-reminder', async job => {
@@ -217,7 +229,7 @@ export default async (robot: Robot) => {
     const summary = summaries.get(`summary:${room}`)
     const when = summary ? ` in ${formatDuration(summary.at - Date.now(), { round: Math.ceil })}` : ' soon'
     const nag = reminder({ when, missing: missing.map(id => mentionFor({ id })).join(', ') }, { room, tz: job.tz })
-    await postToRoom(robot, room, `${nag}: \`standup: DONE: … NEXT: …\``, 'standup')
+    await ask(room, `${nag}: reply here, or \`standup: DONE: … NEXT: …\``, missing)
   })
 
   const prompts = scheduler<StandupJob>(robot, 'standup', async job => {
@@ -242,7 +254,7 @@ export default async (robot: Robot) => {
     if (expected.length) {
       reminders.add({ id: `reminder:${room}`, at: now + delay - Math.min(REMINDER_LEAD_MS, delay / 2), tz: job.tz, data: { room } })
     }
-    await postToRoom(robot, room, `${prompt({}, { room, tz: job.tz })} Check in any time, summary ${formatWhen(now + delay, job.tz)}. Reply with:\n${TEMPLATE}`, 'standup')
+    await ask(room, `${prompt({}, { room, tz: job.tz })} Check in any time, summary ${formatWhen(now + delay, job.tz)}. Reply to this message, or post:\n${TEMPLATE}`)
   }, {
     // missed prompts go out late, within a day
     missedGraceMs: DAY_MS,
@@ -334,14 +346,13 @@ export default async (robot: Robot) => {
     await res.send(summaryText(round, res.message.room))
   })
 
-  const checkIn = async (res: Response, text: string) => {
+  interface Who { id: string, name?: string }
+
+  // stores a check-in, returns what to say
+  const record = (room: string, who: Who, text: string, space = spaceOf(robot, room)): string => {
     const report = parseReport(text)
-    if (!report.done && !report.next && !report.blockers && !report.discuss) {
-      await res.send(`Use the four sections, e.g.\n${TEMPLATE}`)
-      return
-    }
-    const room = res.message.room
-    const userId = res.message.user.id
+    if (!report.done && !report.next && !report.blockers && !report.discuss) return `Use the four sections, e.g.\n${TEMPLATE}`
+    const userId = who.id
     const existing = readRound(room)
     const stale = existing && !existing.prompted && Date.now() - existing.startedAt > ADHOC_ROUND_MS
     const round: Round = existing && !stale ? existing : { startedAt: Date.now(), checkIns: [] }
@@ -349,11 +360,7 @@ export default async (robot: Robot) => {
     const checkIns = [...round.checkIns.filter(c => c.userId !== userId), { userId, text: text.slice(0, MAX_LENGTH), ts: Date.now() }]
     robot.brain.set(roundKey(room), { ...round, checkIns })
     const late = round.summarized ? ' The summary already went out; `standup summary` shows it with yours.' : ''
-    if (replacing) {
-      await res.send(`Updated your check-in.${late}`)
-      return
-    }
-    const space = spaceOfRes(robot, res)
+    if (replacing) return `Updated your check-in.${late}`
     logEvent(robot, 'standup', { room, space, userId })
     robot.emit('market:check', 'standup', space)
     // by round week, so streaks survive week boundaries
@@ -364,9 +371,71 @@ export default async (robot: Robot) => {
       report.discuss && 'Added to the discussion list.',
       missing.length && `No ${missing.join(' or ')}? Re-post to add it.`
     ].filter(Boolean).join(' ')
-    const thank = thanks({ who: mentionFor({ id: userId, name: res.message.user.name }) }, { room, tz: userTz(robot, userId) })
-    await res.send(`${thank}${notes ? ` ${notes}` : ''}${late}${streak ? `\n${streak}` : ''}`)
+    const thank = thanks({ who: mentionFor(who) }, { room, tz: userTz(robot, userId) })
+    return `${thank}${notes ? ` ${notes}` : ''}${late}${streak ? `\n${streak}` : ''}`
   }
+
+  const checkIn = async (res: Response, text: string) => {
+    await res.send(record(res.message.room, { id: res.message.user.id, name: res.message.user.name }, text, spaceOfRes(robot, res)))
+  }
+
+  // away this round, no nag, streak kept
+  const sitOut = (room: string, userId: string): string => {
+    const round = readRound(room)
+    if (!round || round.summarized) return 'No standup is waiting on you here.'
+    if (round.checkIns.some(c => c.userId === userId)) return "You've already checked in this round."
+    robot.brain.set(roundKey(room), { ...round, expected: (round.expected ?? []).filter(id => id !== userId) })
+    freezeStreak(robot, spaceOf(robot, room), 'standup', userId)
+    return `🏖️ Sitting this one out, ${mentionFor({ id: userId })}. Your streak is paused, not broken.`
+  }
+
+  const FIELDS = [
+    { id: 'done', label: 'DONE: what you finished' },
+    { id: 'next', label: "NEXT: what you're on next" },
+    { id: 'blockers', label: 'BLOCKERS: anything in your way' },
+    { id: 'discuss', label: 'DISCUSS: anything to talk through' }
+  ]
+
+  defineControls({
+    kind: KIND,
+    feature: 'standup',
+    controls: [
+      {
+        id: 'checkin',
+        label: 'Check in',
+        emoji: '📋',
+        style: 'primary',
+        form: { title: 'Standup check-in', fields: FIELDS },
+        run: async ctx => {
+          const lines = FIELDS.flatMap(f => ctx.values[f.id] ? [`${f.id.toUpperCase()}: ${ctx.values[f.id]}`] : [])
+          if (lines.length === 0) return 'Nothing to check in, every section was empty.'
+          const said = record(ctx.room, { id: ctx.userId, name: ctx.userName }, lines.join('\n'))
+          // the form is private, the check-in is not
+          await anchors.postAnchored(robot, ctx.room, `📋 ${mentionFor({ id: ctx.userId, name: ctx.userName })} checked in:\n${lines.join('\n')}`, { kind: KIND, ref: ctx.room, replyTo: ctx.messageId, feature: 'standup' })
+          return said
+        }
+      },
+      { id: 'skip', label: 'Sit this one out', emoji: '🏖️', reaction: true, run: ctx => sitOut(ctx.room, ctx.userId) }
+    ]
+  })
+  installControls(robot)
+  anchors.hearReplies(robot, KIND, /^\s*skip[.!]?\s*$/i)
+
+  // only as a reply to a prompt
+  robot.respond(/skip[.!]?$/i, { id: 'standup.sitout' }, async res => {
+    if (anchors.replyAnchor(robot, res, KIND)) await res.send(sitOut(res.message.room, res.message.user.id))
+  })
+
+  // anything else replied to a prompt is a check-in
+  const addressed = new RegExp(String.raw`^\s*(?:<@|@?(?:${[robot.name, robot.alias].filter(Boolean).join('|')})\b)`, 'i')
+  robot.listen((message: TextMessage) => {
+    const text = message.text
+    if (typeof text !== 'string' || !anchors.anchorOf(robot, anchors.repliedToMessage(message), KIND)) return false
+    if (addressed.test(text) || /^\s*standup:/i.test(text)) return false
+    return text.match(/^([\s\S]+)$/) ?? false
+  }, { id: 'standup.reply' }, async res => {
+    await checkIn(res, required(res.match, 1).trim())
+  })
 
   robot.hear(/^\s*standup:\s*([\s\S]+)$/i, { id: 'standup.checkin' }, async res => {
     await checkIn(res, required(res.match, 1).trim())

@@ -2,8 +2,8 @@ import { describe, it, mock } from 'node:test'
 import assert from 'node:assert/strict'
 
 import { parseReport } from '../scripts/Standup.ts'
-import { setupRobot, chat, brainUser } from './helpers/setup.ts'
-import { clock, runDueJobs } from './helpers/fakes.ts'
+import { setupRobot, chat, brainUser, sendReturnsIds } from './helpers/setup.ts'
+import { clock, discordMessage, fakeClient, runDueJobs, tick, withMessage } from './helpers/fakes.ts'
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -233,5 +233,113 @@ describe('Standup', () => {
     const [after] = robot.brain.get<{ at: number, data: { skip: boolean } }[]>('schedule:standup')!
     assert.strictEqual(after!.data.skip, false)
     assert.ok(after!.at > Date.now())
+  })
+})
+
+describe('Standup replies', () => {
+  const state = setupRobot('Standup.ts', { owner: 'u1' })
+
+  // a prompt with a message id, and replies to it
+  const prompted = async () => {
+    const c = chat(state, { id: 'u1', name: 'alice', room: 'room' })
+    const bob = brainUser(c.robot, 'u2', 'bob')
+    sendReturnsIds(c.robot, 'm')
+    await c.ask('standup every monday at 10am')
+    await runDueJobs(c.robot, 'standup')
+    const reply = async (text: string, { user = c.user, to = 'm-2' }: { user?: typeof c.user, to?: string | null } = {}) => {
+      withMessage(user, { ...discordMessage('room', String(user.id)), ...to ? { reference: { messageId: to } } : {} })
+      await c.say(text, { user })
+      await tick()
+      withMessage(user, undefined)
+    }
+    const round = () => c.robot.brain.get<{ checkIns: { userId: string, text: string }[], expected?: string[] }>('standup:round:room')!
+    return { ...c, bob, reply, round }
+  }
+
+  it('asks for replies', async () => {
+    const { sent } = await prompted()
+    assert.match(sent[1]!, /Reply to this message, or post:\n```\nstandup:/)
+  })
+  it('takes a plain reply to the prompt as a check-in', async () => {
+    const { sent, reply, round, bob } = await prompted()
+    await reply('shipped the parser\nnext: docs')
+    thanked(sent[2], '<@u1>')
+    assert.deepStrictEqual(parseReport(round().checkIns[0]!.text), { done: 'shipped the parser', next: 'docs' })
+    await reply('DONE: x NEXT: y', { user: bob })
+    await reply('done: x2 next: y2', { user: bob })
+    assert.strictEqual(sent[4], 'Updated your check-in.')
+    assert.strictEqual(round().checkIns.length, 2)
+  })
+  it('leaves other replies and commands alone', async () => {
+    const { robot, sent, reply, round } = await prompted()
+    await reply('did some things', { to: 'elsewhere' })
+    await reply('did some things', { to: null })
+    assert.strictEqual(round().checkIns.length, 0)
+    await reply(`@${robot.name} standup`)
+    assert.match(sent.at(-1)!, /^Standup runs every Monday/)
+    await reply('standup: DONE: a NEXT: b')
+    assert.strictEqual(round().checkIns.length, 1)
+    // once, not once per listener
+    assert.strictEqual(sent.length, 4)
+  })
+  it('sits a round out by replying skip', async () => {
+    const { robot, sent, reply, round, bob, say } = await prompted()
+    await say('standup: DONE: a NEXT: b')
+    await say('standup: DONE: c NEXT: d', { user: bob })
+    await runDueJobs(robot, 'standup')
+    assert.deepStrictEqual(round().expected, ['u1', 'u2'])
+    const id = Object.keys(robot.brain.get<Record<string, unknown>>('anchors')!).at(-1)!
+    await reply('skip', { user: bob, to: id })
+    assert.match(sent.at(-1)!, /^🏖️ Sitting this one out, <@u2>/)
+    assert.deepStrictEqual(round().expected, ['u1'])
+    assert.strictEqual(round().checkIns.length, 0)
+    await reply('DONE: e NEXT: f', { to: id })
+    await reply('skip', { to: id })
+    assert.strictEqual(sent.at(-1), "You've already checked in this round.")
+    // not a reply, so nothing
+    const before = sent.length
+    await reply(`@${robot.name} skip`, { to: null })
+    assert.strictEqual(sent.length, before)
+  })
+})
+
+describe('Standup controls', () => {
+  const state = setupRobot('Standup.ts', { owner: 'u1', deferLoad: true })
+
+  interface Out { content: string, components?: { components: { label: string }[] }[], reply?: { messageReference: string } }
+
+  it('checks in from the form and says so in the channel', async () => {
+    const outs: Out[] = []
+    const room = { send: async (o: Out | string) => { outs.push(typeof o === 'string' ? { content: o } : o); return { id: `c-${outs.length}` } } }
+    const client = await fakeClient(state, { channels: { cache: new Map<string, unknown>([['room', room]]) } })
+    const { robot, ask } = chat(state, { id: 'u1', name: 'alice', room: 'room' })
+    await ask('standup every monday at 10am')
+    await runDueJobs(robot, 'standup')
+    const at = outs.findIndex(o => /Check in any time/.test(o.content))
+    assert.deepStrictEqual(outs[at]!.components![0]!.components.map(b => b.label), ['Check in', 'Sit this one out'])
+    const click = async (id: string, values?: Record<string, string>) => {
+      const got: { modal?: { components: unknown[] }, said: string[] } = { said: [] }
+      client.emit('interactionCreate', {
+        customId: `ctl|standup|${id}${values ? `|c-${at + 1}` : ''}`,
+        user: { id: 'u2', username: 'bob' },
+        message: values ? null : { id: `c-${at + 1}` },
+        isButton: () => !values,
+        isModalSubmit: () => Boolean(values),
+        fields: { getTextInputValue: (f: string) => values?.[f] ?? '' },
+        showModal: async (modal: { components: unknown[] }) => { got.modal = modal },
+        reply: async (o: { content: string }) => { got.said.push(o.content) },
+        deferReply: async () => {},
+        editReply: async (o: { content: string }) => { got.said.push(o.content) },
+        deleteReply: async () => {}
+      })
+      await tick()
+      return got
+    }
+    assert.strictEqual((await click('checkin')).modal!.components.length, 4)
+    assert.deepStrictEqual((await click('checkin', {})).said, ['Nothing to check in, every section was empty.'])
+    thanked((await click('checkin', { done: 'fixed ci', blockers: 'creds' })).said[0]!.split('\n')[0], '<@u2>', "Sorry about the blocker, it'll be in the summary. No NEXT? Re-post to add it.")
+    assert.strictEqual(outs.at(-1)!.content, '📋 <@u2> checked in:\nDONE: fixed ci\nBLOCKERS: creds')
+    assert.strictEqual(outs.at(-1)!.reply!.messageReference, `c-${at + 1}`)
+    assert.deepStrictEqual((await click('skip')).said, ["You've already checked in this round."])
   })
 })

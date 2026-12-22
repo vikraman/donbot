@@ -1,6 +1,6 @@
 import type { Response, Robot } from 'hubot'
 
-import { rawMessageOf, sentIds } from './discordMessage.ts'
+import { sentIds } from './discordMessage.ts'
 import { postFiles, type FileOut, type PostOptions } from './rooms.ts'
 
 // message id -> the thing it is about
@@ -50,8 +50,10 @@ export const anchorOf = (robot: Robot, messageId: string | undefined, kind?: str
 }
 
 // the message this one replies to
-export const repliedTo = (res: Response): string | undefined =>
-  (rawMessageOf(res) as { reference?: { messageId?: string } | null } | undefined)?.reference?.messageId ?? undefined
+export const repliedToMessage = (message: { user?: { message?: unknown } }): string | undefined =>
+  (message.user?.message as { reference?: { messageId?: string } | null } | undefined)?.reference?.messageId ?? undefined
+
+export const repliedTo = (res: Response): string | undefined => repliedToMessage(res.message)
 
 // the thing a reply is about
 export const replyAnchor = (robot: Robot, res: Response, kind: string): Anchor | undefined => anchorOf(robot, repliedTo(res), kind)
