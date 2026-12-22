@@ -177,7 +177,7 @@ export const tradeRows = (market: Market, nameOf: (id: string) => string, tz: st
     const before = k > 0 ? trades[k - 1]!.p : opening
     const option = clip(rawText(market.options[t.outcome]!), MAX_LABEL)
     const move = `${before ? `${Math.round(before[t.outcome]! * 100)}% → ` : ''}${Math.round(t.p[t.outcome]! * 100)}%`
-    return [stamp(t.ts, tz), nameOf(t.userId), t.amount >= 0 ? 'bought' : 'sold', floorCents(Math.abs(t.shares)).toFixed(2), option, `D$${Math.abs(t.amount).toFixed(2)}`, move]
+    return [stamp(t.ts, tz), nameOf(t.userId), t.amount >= 0 ? 'bought' : 'sold', floorCents(Math.abs(t.shares)).toFixed(2), option, `D$${Math.abs(t.amount).toFixed(2)}`, move, t.note ? rawText(t.note) : '']
   })
   const widths = rows.reduce((w, r) => r.map((c, i) => Math.max(w[i] ?? 0, c.length)), [] as number[])
   // numbers right-aligned

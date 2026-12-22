@@ -34,14 +34,14 @@ const fireJobs = async (robot: Robot, until: number) => {
   await tick()
 }
 
-const ECONOMY = ['MARKET_LIQUIDITY', 'MARKET_START', 'MARKET_INTEREST', 'MARKET_TAX', 'MARKET_FLOOR', 'MARKET_CREATOR_BONUS']
+const ECONOMY = ['MARKET_LIQUIDITY', 'MARKET_START', 'MARKET_INTEREST', 'MARKET_TAX', 'MARKET_FLOOR', 'MARKET_FEE', 'MARKET_CONFIRM_MOVE']
 
 describe('Market', () => {
   const state = setupRobot('Market.ts', { envVars: ['OWNER_USER_ID', ...ECONOMY] })
   beforeEach(() => inGuild(state.robot, 'g1', ['room', 'other-room'], 'casual'))
 
   // round numbers and no weekly tick
-  beforeEach(() => Object.assign(process.env, { MARKET_START: '1000', MARKET_LIQUIDITY: '100', MARKET_INTEREST: '0', MARKET_TAX: '0', MARKET_CREATOR_BONUS: '0' }))
+  beforeEach(() => Object.assign(process.env, { MARKET_START: '1000', MARKET_LIQUIDITY: '100', MARKET_INTEREST: '0', MARKET_TAX: '0', MARKET_FEE: '0', MARKET_CONFIRM_MOVE: '1' }))
 
   const users = (robot: Robot) => ({
     alice: member(robot, 'u1', 'alice'),
@@ -59,7 +59,7 @@ describe('Market', () => {
     const { alice } = users(robot)
     const sent = collect(robot)
     await say(robot, alice, 'market will it snow this week? resolves by the forecast')
-    assert.match(sent[0]!, /^🔮 Market #1 is open: "will it snow this week\?"\nResolves by the forecast\nYES 50% · NO 50%\nCloses .+\. You put up D\$69\.32/)
+    assert.match(sent[0]!, /^🔮 \*\*#1\*\* will it snow this week\?\nResolves by the forecast\n`YES 50%` ▅\n`NO {2}50%` ▅\nby alice · no trades yet · closes <t:\d+:f>, <t:\d+:R>\n↩️ Reply here to trade: .+\nalice put up D\$69\.32 to seed it/)
     assert.equal(balance(robot, 'u1'), 930.68)
     const market = getMarket(store(robot), 1)!
     assert.deepEqual(market.options, ['YES', 'NO'])
@@ -71,7 +71,7 @@ describe('Market', () => {
     const { alice } = users(robot)
     const sent = collect(robot)
     await say(robot, alice, 'market which prover next? | agda | lean | coq resolves by the forecast closes in 3 days')
-    assert.match(sent[0]!, /agda 33% · lean 33% · coq 33%/)
+    assert.match(sent[0]!, /`agda 33%` ▅\n`lean 33%` ▅\n`coq {2}33%` ▅/)
     const market = getMarket(store(robot), 1)!
     assert.equal(market.question, 'which prover next?')
     assert.ok(Math.abs(market.closesAt - Date.now() - 3 * DAY_MS) < 1000)
@@ -143,15 +143,18 @@ describe('Market', () => {
     const { robot } = state
     const { alice, bob } = users(robot)
     await say(robot, alice, 'market will it snow? resolves by the forecast')
+    await say(robot, alice, 'market will it rain? resolves by the forecast')
     const sent = collect(robot)
     await say(robot, bob, 'bet 10 on yes')
     await say(robot, bob, 'bet 10 #1')
     await say(robot, bob, 'sell all')
+    await say(robot, bob, 'bet 10 on yes sleet')
     await say(robot, bob, 'buy me a coffee')
     assert.deepEqual(sent, [
-      'Which market? End with its number, like `Dumbotheelephant bet 10 on yes #1`. `Dumbotheelephant markets` lists the open ones.',
-      'Which outcome? `Dumbotheelephant bet 10 on <yes|no> #1`',
-      'Which market? End with its number, like `Dumbotheelephant bet 10 on yes #1`. `Dumbotheelephant markets` lists the open ones.'
+      'Which market? Reply to its message, add its number, or a word from its question:\n#1 will it snow?\n#2 will it rain?',
+      'Which outcome? Pick one of: YES, NO.',
+      "There's no market that fits. `Dumbotheelephant markets` lists the open ones.",
+      'Which market? Reply to its message, add its number, or a word from its question:\n#1 will it snow?\n#2 will it rain?'
     ])
     assert.equal(getMarket(store(robot), 1)!.trades.length, 0)
   })
@@ -255,9 +258,9 @@ describe('Market', () => {
     assert.match(sent[1]!, /^Your [\d.]+ YES on #1 fetch at most D\$[\d.]+\.$/)
   })
 
-  it('should pay the creator a bonus per trader', async () => {
+  it('should pay the creator a cut of every bet but their own', async () => {
     const { robot } = state
-    process.env.MARKET_CREATOR_BONUS = '1'
+    process.env.MARKET_FEE = '0.1'
     const { alice, bob, carol } = users(robot)
     await say(robot, alice, 'market will it snow? resolves by the forecast')
     await say(robot, bob, 'bet 10 on yes #1')
@@ -265,8 +268,13 @@ describe('Market', () => {
     await say(robot, alice, 'bet 10 on no #1')
     const sent = collect(robot)
     await say(robot, alice, 'resolve #1 yes')
-    assert.match(sent[0]!, /\nalice gets D\$2 for drawing 2 traders\.$/)
-    assert.equal(getMarket(store(robot), 1)!.creatorBonus, 2)
+    assert.match(sent[0]!, /\nalice earned D\$2 in fees from 2 traders\.$/)
+    const market = getMarket(store(robot), 1)!
+    assert.equal(market.creatorBonus, 2)
+    assert.deepEqual(market.trades.map(t => t.fee), [1, 1, undefined])
+    // nothing minted
+    const total = balance(robot, 'u1') + balance(robot, 'u2') + balance(robot, 'u3')
+    assert.ok(Math.abs(total - 3000) < 0.05, `total ${total}`)
   })
 
   it('should stay quiet where markets were turned off', async () => {
@@ -385,7 +393,7 @@ describe('Market', () => {
     await say(robot, alice, 'resolve #1 yes')
     const market = getMarket(store(robot), 1)!
     assert.equal(market.status, 'resolved')
-    assert.match(sent[1]!, /^✅ Market #1 "will it snow\?" resolved\. And the answer is \*\*YES\*\*\. \(It closed at \d+% [▁-█]+\.\)\nPaid .+ to 1 person\. Biggest win: bob \+/)
+    assert.match(sent[1]!, /^✅ Market #1 "will it snow\?" resolved\. And the answer is \*\*YES\*\*\. \(It closed at \d+% [▁-█]+\.\)\nPaid .+ to 1 person\. Results: bob \+D\$[\d.]+, alice \+D\$[\d.]+, carol −D\$60\.\nResolved by alice, who held [\d.]+ NO\.$/)
     const shares = market.holdings.u2!.shares[0]!
     assert.equal(balance(robot, 'u2'), Math.floor((900 + shares) * 100) / 100)
     assert.equal(balance(robot, 'u3'), 940)
@@ -443,12 +451,12 @@ describe('Market', () => {
     const sent = collect(robot)
     await say(robot, bob, 'market #1')
     const lines = sent[0]!.split('\n')
-    assert.equal(lines[0], '🔮 #1 will it snow?')
-    assert.match(lines[1]!, /^by alice, closes /)
-    assert.equal(lines[2], 'Resolves by the forecast')
-    assert.equal(lines[3], '`YES  70%` ▁█')
-    assert.equal(lines[4], '`NO   30%` █▁')
-    assert.equal(lines[5], 'Volume D$50 from 1 trader.')
+    assert.equal(lines[0], '🔮 **#1** will it snow?')
+    assert.equal(lines[1], 'Resolves by the forecast')
+    assert.equal(lines[2], '`YES 70%` ▁█')
+    assert.equal(lines[3], '`NO  30%` █▁')
+    assert.match(lines[4]!, /^by alice · D\$50 traded by 1 · closes <t:\d+:f>, <t:\d+:R>$/)
+    assert.match(lines[5]!, /^↩️ Reply here to trade/)
     assert.equal(lines[6], 'Top holders: bob 83.17 YES')
     assert.equal(lines[7], "You hold 83.17 YES, paid D$50. Worth D$57.95 at today's prices; pays D$83.17 if YES wins.")
   })
@@ -480,7 +488,7 @@ describe('Market', () => {
     await say(robot, bob, 'portfolio')
     await say(robot, alice, 'portfolio bob')
     assert.equal(sent[0], 'You have D$950 to spend, plus D$57.95 in one open market (`Dumbotheelephant portfolio`).')
-    assert.equal(sent[1], 'You have D$950 plus D$57.95 in one market.\n#1 will it snow? ▁█ — 83.17 YES, worth D$57.95 (paid D$50)')
+    assert.equal(sent[1], 'You have D$950 plus D$57.95 in one market.\n#1 will it snow? ▁█ — 83.17 YES, worth D$57.95 (paid D$50, +D$7.95), pays D$83.17 if YES')
     assert.match(sent[2]!, /^bob has D\$950 plus/)
   })
 
@@ -523,7 +531,11 @@ describe('Market economy', () => {
   const state = setupRobot('Market.ts', { envVars: ['OWNER_USER_ID', ...ECONOMY] })
   beforeEach(() => inGuild(state.robot, 'g1', ['room', 'other-room'], 'casual'))
 
-  beforeEach(() => { for (const name of ECONOMY) delete process.env[name] })
+  // the economy these numbers were worked out for
+  beforeEach(() => {
+    for (const name of ECONOMY) delete process.env[name]
+    Object.assign(process.env, { MARKET_LIQUIDITY: '20', MARKET_FEE: '0', MARKET_CONFIRM_MOVE: '1' })
+  })
 
   const users = (robot: Robot) => ({ alice: member(robot, 'u1', 'alice'), bob: member(robot, 'u2', 'bob') })
 
@@ -539,7 +551,7 @@ describe('Market economy', () => {
     const { alice } = users(robot)
     const sent = collect(robot)
     await say(robot, alice, 'market will it snow? resolves by the forecast')
-    assert.match(sent[0]!, /You put up D\$13\.87 to seed it/)
+    assert.match(sent[0]!, /alice put up D\$13\.87 to seed it/)
     assert.equal(balance(robot, 'u1'), 86.13)
   })
 
@@ -547,15 +559,26 @@ describe('Market economy', () => {
     const { robot } = state
     const { alice, bob } = users(robot)
     await say(robot, alice, 'market will it snow? resolves by the forecast')
-    await say(robot, bob, 'bet 50 on yes #1')
+    await say(robot, bob, 'bet 20 on yes #1')
     const invested = positionsByUser(store(robot)).get('u2')!.worth
     const monday = nextMonday()
     mock.method(Date, 'now', () => monday)
     const interest = Math.floor(invested + 1e-6) / 100
-    assert.equal(balance(robot, 'u2'), Math.round((50 + interest - 0.4) * 100) / 100)
+    assert.equal(balance(robot, 'u2'), Math.round((80 + interest - 0.7) * 100) / 100)
     const sent = collect(robot)
     await say(robot, bob, 'balance')
-    assert.ok(sent[0]!.endsWith(`\nLast Monday: +${formatMoney(interest)} interest, −D$0.40 idle cash tax.`))
+    assert.ok(sent[0]!.endsWith(`\nLast Monday: +${formatMoney(interest)} interest, −D$0.70 idle cash tax.`))
+  })
+
+  it('should pay no interest on a near-certain outcome', async () => {
+    const { robot } = state
+    const { alice, bob } = users(robot)
+    await say(robot, alice, 'market will it snow? resolves by the forecast')
+    await say(robot, bob, 'bet 50 on yes #1')
+    assert.equal(positionsByUser(store(robot)).get('u2')!.earning, 0)
+    const monday = nextMonday()
+    mock.method(Date, 'now', () => monday)
+    assert.equal(balance(robot, 'u2'), 49.6)
   })
 
   it('should treat both sides of a market as cash', async () => {
@@ -657,7 +680,7 @@ describe('Market economy', () => {
     const sent = collect(robot)
     await say(robot, alice, 'market will it snow? resolves by the forecast')
     await say(robot, alice, 'market will it rain? resolves by the forecast', 'far-room')
-    assert.match(sent[1]!, /^🔮 Market #1 is open: "will it rain\?"/)
+    assert.match(sent[1]!, /^🔮 \*\*#1\*\* will it rain\?/)
     await say(robot, alice, 'bet 10 on yes #1', 'far-room')
     assert.equal(getMarket(store(robot), 1)!.question, 'will it snow?')
     assert.equal(getMarket(storeFor(robot, 'g:g2'), 1)!.question, 'will it rain?')
@@ -678,7 +701,7 @@ describe('Market economy', () => {
     await say(robot, alice, 'market will it snow? resolves by the forecast')
     // 4x the start, so 4x the liquidity
     assert.equal(getMarket(store(robot), 1)!.b, 80)
-    assert.match(sent[0]!, /You put up D\$55\.46/)
+    assert.match(sent[0]!, /alice put up D\$55\.46/)
   })
 })
 

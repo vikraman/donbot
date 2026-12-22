@@ -33,6 +33,10 @@ export const sharesToRaise = (q: number[], b: number, i: number, amount: number)
   return left > 0 ? -b * Math.log(left) : undefined
 }
 
+// shares of outcome i that lift its price to p
+export const sharesToPrice = (q: number[], b: number, i: number, p: number): number =>
+  b * (Math.log(p / (1 - p)) + logSumExp(q.filter((_, j) => j !== i).map(x => x / b))) - q[i]!
+
 // what selling `shares` of outcome i pays back
 export const proceedsFor = (q: number[], b: number, i: number, shares: number): number =>
   cost(q, b) - cost(q.map((x, j) => j === i ? x - shares : x), b)

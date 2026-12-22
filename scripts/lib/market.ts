@@ -1,7 +1,8 @@
 import type { Robot } from 'hubot'
 
 import { entriesWithPrefix } from './brainScan.ts'
-import { ante, prices, proceedsFor, sharesFor, withShares } from './lmsr.ts'
+import { ante, cost, prices, proceedsFor, sharesFor, sharesToPrice, withShares } from './lmsr.ts'
+import { storeFor as spaceStore } from './spaces.ts'
 import type { SpaceId, SpaceStore } from './spaces.ts'
 import { DAY_MS } from './time.ts'
 
@@ -21,6 +22,10 @@ export interface Trade {
   amount: number
   // prices right after
   p: number[]
+  // creator's cut, inside amount
+  fee?: number
+  // why, in the trader's words
+  note?: string
 }
 
 export interface Oracle {
@@ -61,8 +66,34 @@ export interface Market {
   history: { ts: number, p: number[] }[]
   payouts?: Record<string, number>
   creatorRefund?: number
+  // fees paid over, or an old minted bonus
   creatorBonus?: number
+
+  // trade fees held for the creator
+  fees?: number
+  // the market's card, where activity replies
+  anchor?: string
+  // manual market about someone, who can't trade it
+  subject?: string
+  watchers?: string[]
+  // holders who opted out of updates
+  muted?: string[]
 }
+
+export type EntryKind = 'start' | 'ante' | 'bet' | 'sell' | 'payout' | 'refund' | 'fees' | 'undo' | 'tip' | 'interest' | 'tax' | 'topup' | 'adjust'
+
+// one line of someone's ledger
+export interface Entry {
+  ts: number
+  kind: EntryKind
+  amount: number
+  // balance right after
+  balance: number
+  market?: number
+  note?: string
+}
+
+export type Why = Pick<Entry, 'kind' | 'market' | 'note'>
 
 export interface Account {
   balance: number
@@ -86,6 +117,7 @@ export interface WeekSummary {
 export const CURRENCY = 'D$'
 export const YES_NO = ['YES', 'NO']
 export const MAX_TRADES = 500
+export const MAX_LEDGER = 500
 const MAX_HISTORY = 200
 export const ACTIVE_MS = 30 * DAY_MS
 const WEEK_MS = 7 * DAY_MS
@@ -96,13 +128,15 @@ const setting = (name: string, fallback: number): number => {
   return process.env[name] && Number.isFinite(value) ? value : fallback
 }
 
-export const liquidity = (): number => Number(process.env.MARKET_LIQUIDITY) || 20
+export const liquidity = (): number => Number(process.env.MARKET_LIQUIDITY) || 30
 export const startingBalance = (): number => Number(process.env.MARKET_START) || 100
 export const interestRate = (): number => setting('MARKET_INTEREST', 0.01)
 export const idleTax = (): number => setting('MARKET_TAX', 0.01)
 export const balanceFloor = (): number => setting('MARKET_FLOOR', 10)
 export const tipCap = (): number => setting('MARKET_TIP_CAP', 25)
-export const creatorBonus = (): number => setting('MARKET_CREATOR_BONUS', 1)
+// a bet moving a price this far asks first
+export const confirmMove = (): number => setting('MARKET_CONFIRM_MOVE', 0.3)
+export const feeRate = (): number => Math.min(0.5, Math.max(0, setting('MARKET_FEE', 0.02)))
 
 // cents; floor where the pool pays out so it never runs short
 export const cents = (x: number): number => Math.round(x * 100) / 100
@@ -127,8 +161,16 @@ export const formatPrice = (amount: number, shares: number): string => formatMon
 
 export const percent = (p: number): string => `${Math.round(p * 100)}%`
 
+// a price, with a decimal near the ends
+export const odds = (p: number): string => {
+  if (p >= 0.9995) return '>99.9%'
+  if (p < 0.0005) return '<0.1%'
+  return p > 0.99 || p < 0.01 ? `${(p * 100).toFixed(1)}%` : percent(p)
+}
+
 const marketKey = (id: number): string => `market:${id}`
 const accountKey = (userId: string): string => `market:acct:${userId}`
+const ledgerKey = (userId: string): string => `market:ledger:${userId}`
 
 const isMarket = (value: unknown): value is Market =>
   typeof value === 'object' && value !== null && Array.isArray((value as Market).q) && typeof (value as Market).id === 'number'
@@ -157,6 +199,9 @@ export const nextMarketId = (store: SpaceStore): number => {
 const MONDAY_MS = 4 * DAY_MS
 export const weekStart = (t: number): number => Math.floor((t - MONDAY_MS) / WEEK_MS) * WEEK_MS + MONDAY_MS
 
+// priced above this, a position is parked, not at risk
+export const SURE = 0.9
+
 export interface Positions {
   worth: number
   // pays out whatever happens, so it's as good as cash
@@ -172,9 +217,12 @@ export const positionsByUser = (store: SpaceStore): Map<string, Positions> => {
     if (market.status === 'resolved') continue
     for (const [userId, holding] of Object.entries(market.holdings)) {
       const sum = all.get(userId) ?? { worth: 0, safe: 0, earning: 0 }
+      const p = pricesOf(market)
       const worth = positionValue(market, holding)
       const safe = Math.max(0, Math.min(...holding.shares))
-      all.set(userId, { worth: sum.worth + worth, safe: sum.safe + safe, earning: sum.earning + (market.status === 'open' ? Math.max(0, worth - safe) : 0) })
+      // near-certain outcomes earn nothing
+      const earning = market.status === 'open' ? holding.shares.reduce((sum, s, i) => sum + (p[i]! <= SURE ? Math.max(0, s - safe) * p[i]! : 0), 0) : 0
+      all.set(userId, { worth: sum.worth + worth, safe: sum.safe + safe, earning: sum.earning + earning })
     }
   }
   return all
@@ -200,45 +248,112 @@ export const marketLiquidity = (store: SpaceStore, now = Date.now()): number => 
 }
 
 // interest on what's at risk, tax on cash above the floor, then a top-up to it
-const tick = (store: SpaceStore, userId: string, account: Account, now: number): Account => {
-  if (account.lastTick + WEEK_MS > now) return account
+const tick = (store: SpaceStore, userId: string, account: Account, now: number): { account: Account, entries: Entry[] } => {
+  if (account.lastTick + WEEK_MS > now) return { account, entries: [] }
   const { worth: invested, safe, earning } = positionsByUser(store).get(userId) ?? { worth: 0, safe: 0, earning: 0 }
   const floor = balanceFloor()
   let { balance, lastTick } = account
   const week: WeekSummary = { weeks: 0, interest: 0, tax: 0, topUp: 0 }
+  const entries: Entry[] = []
+  const move = (kind: EntryKind, amount: number) => {
+    balance = cents(balance + amount)
+    if (amount !== 0) entries.push({ ts: lastTick, kind, amount, balance })
+  }
   while (lastTick + WEEK_MS <= now) {
     lastTick += WEEK_MS
     const interest = floorCents(earning * interestRate())
     const tax = Math.min(Math.max(0, balance), floorCents(Math.max(0, balance + safe - floor) * idleTax()))
-    balance = cents(balance + interest - tax)
+    move('interest', interest)
+    move('tax', -tax)
     const topUp = Math.max(0, cents(floor - balance - invested))
-    balance = cents(balance + topUp)
+    move('topup', topUp)
     week.weeks++
     week.interest = cents(week.interest + interest)
     week.tax = cents(week.tax + tax)
     week.topUp = cents(week.topUp + topUp)
   }
-  return { ...account, balance, lastTick, week }
+  return { account: { ...account, balance, lastTick, week }, entries }
+}
+
+const isEntries = (value: unknown): value is Entry[] => Array.isArray(value)
+
+// rebuilt from the markets for accounts older than the ledger
+const backfill = (store: SpaceStore, userId: string, account: Account): Entry[] => {
+  const moves: Omit<Entry, 'balance'>[] = [{ ts: account.createdAt, kind: 'start', amount: startingBalance() }]
+  for (const m of allMarkets(store)) {
+    if (m.creatorId === userId) moves.push({ ts: m.createdAt, kind: 'ante', amount: -m.ante, market: m.id })
+    for (const t of m.trades) {
+      if (t.userId === userId) moves.push({ ts: t.ts, kind: t.amount >= 0 ? 'bet' : 'sell', amount: -t.amount, market: m.id, note: `${formatShares(Math.abs(t.shares))} ${m.options[t.outcome]}` })
+    }
+    if (m.status !== 'resolved' || m.resolvedAt === undefined) continue
+    const paid = m.payouts?.[userId]
+    if (paid) moves.push({ ts: m.resolvedAt, kind: 'payout', amount: paid, market: m.id })
+    if (m.creatorId !== userId) continue
+    if (m.creatorRefund) moves.push({ ts: m.resolvedAt, kind: 'refund', amount: m.creatorRefund, market: m.id })
+    if (m.creatorBonus) moves.push({ ts: m.resolvedAt, kind: 'fees', amount: m.creatorBonus, market: m.id })
+  }
+  // unrecorded moves go first, so the end matches the account
+  const gap = cents(account.balance - moves.reduce((sum, e) => sum + e.amount, 0))
+  if (gap !== 0) moves.splice(1, 0, { ts: account.createdAt, kind: 'adjust', amount: gap, note: 'tips, interest and tax before the ledger' })
+  let balance = 0
+  const entries = moves.map((e, i) => ({ e, i })).sort((a, b) => a.e.ts - b.e.ts || a.i - b.i).map(({ e }) => {
+    balance = cents(balance + e.amount)
+    return { ...e, balance }
+  })
+  return entries.slice(-MAX_LEDGER)
+}
+
+const append = (store: SpaceStore, userId: string, entries: Entry[]) => {
+  if (entries.length === 0) return
+  const stored = store.get(ledgerKey(userId))
+  store.set(ledgerKey(userId), [...isEntries(stored) ? stored : [], ...entries].slice(-MAX_LEDGER))
+}
+
+// oldest first
+export const ledgerOf = (store: SpaceStore, userId: string): Entry[] => {
+  const stored = store.get(ledgerKey(userId))
+  if (isEntries(stored)) return stored
+  const account = store.get<Account>(accountKey(userId))
+  return account && typeof account.balance === 'number' ? backfill(store, userId, account) : []
 }
 
 // newcomers get the starting balance; saved once money moves, not on a look
 export const getAccount = (store: SpaceStore, userId: string, now = Date.now()): Account => {
   const stored = store.get<Account>(accountKey(userId))
   if (!stored || typeof stored.balance !== 'number') return { balance: startingBalance(), createdAt: now, lastActive: 0, lastTick: weekStart(now) }
-  const account = tick(store, userId, { ...stored, lastTick: stored.lastTick ?? weekStart(stored.createdAt) }, now)
+  // before anything moves
+  if (!isEntries(store.get(ledgerKey(userId)))) store.set(ledgerKey(userId), backfill(store, userId, stored))
+  const { account, entries } = tick(store, userId, { ...stored, lastTick: stored.lastTick ?? weekStart(stored.createdAt) }, now)
   if (account.balance !== stored.balance || account.lastTick !== stored.lastTick) store.set(accountKey(userId), account)
+  append(store, userId, entries)
   return account
 }
 
 export const hasAccount = (store: SpaceStore, userId: string): boolean => store.get(accountKey(userId)) !== null
 
-export const allAccounts = (store: SpaceStore): [string, Account][] =>
-  store.entries('market:acct:', (v): v is Account => typeof (v as Account)?.balance === 'number')
+const isAccount = (v: unknown): v is Account => typeof (v as Account)?.balance === 'number'
+
+export const allAccounts = (store: SpaceStore): [string, Account][] => store.entries('market:acct:', isAccount)
+
+// run the weekly tick for everyone, in every space
+export const tickAll = (robot: Robot, now = Date.now()) => {
+  for (const [key] of entriesWithPrefix(robot, '', isAccount)) {
+    const found = key.match(/^(?:(.*):)?market:acct:([^:]+)$/)
+    if (found) getAccount(spaceStore(robot, found[1] ?? ''), found[2]!, now)
+  }
+}
 
 // active marks a trade or new market
-export const credit = (store: SpaceStore, userId: string, amount: number, active?: number) => {
+export const credit = (store: SpaceStore, userId: string, amount: number, active?: number, why?: Why) => {
+  const fresh = !hasAccount(store, userId)
   const account = getAccount(store, userId, active)
-  store.set(accountKey(userId), { ...account, balance: cents(account.balance + amount), lastActive: active ?? account.lastActive })
+  const balance = cents(account.balance + amount)
+  store.set(accountKey(userId), { ...account, balance, lastActive: active ?? account.lastActive })
+  const ts = active ?? Date.now()
+  append(store, userId, [
+    ...fresh ? [{ ts, kind: 'start' as const, amount: account.balance, balance: account.balance }] : [],
+    ...why && amount !== 0 ? [{ ts, ...why, amount, balance }] : []
+  ])
 }
 
 // opened a market or traded in one
@@ -250,10 +365,11 @@ const tippedThisWeek = (account: Account, now: number): number =>
 
 export const tipsLeft = (account: Account, now = Date.now()): number => cents(Math.max(0, tipCap() - tippedThisWeek(account, now)))
 
-export const tip = (store: SpaceStore, fromId: string, toId: string, amount: number, now = Date.now()) => {
+export const tip = (store: SpaceStore, fromId: string, toId: string, amount: number, now = Date.now(), names: { from?: string, to?: string } = {}) => {
   const from = getAccount(store, fromId, now)
-  store.set(accountKey(fromId), { ...from, balance: cents(from.balance - amount), tipped: { week: weekStart(now), amount: cents(tippedThisWeek(from, now) + amount) } })
-  credit(store, toId, amount)
+  credit(store, fromId, -amount, undefined, { kind: 'tip', note: names.to ? `to ${names.to}` : undefined })
+  store.set(accountKey(fromId), { ...getAccount(store, fromId, now), tipped: { week: weekStart(now), amount: cents(tippedThisWeek(from, now) + amount) } })
+  credit(store, toId, amount, undefined, { kind: 'tip', note: names.from ? `from ${names.from}` : undefined })
 }
 
 export const newMarket = (fields: Pick<Market, 'id' | 'question' | 'options' | 'creatorId' | 'space' | 'room' | 'createdAt' | 'closesAt'> & { b?: number, oracle?: Oracle }): Market => {
@@ -287,12 +403,26 @@ const record = (market: Market, trade: Omit<Trade, 'p'>): Market => {
 const holdingOf = (market: Market, userId: string): Holding =>
   market.holdings[userId] ?? { shares: market.options.map(() => 0), spent: 0 }
 
-export const buy = (market: Market, userId: string, outcome: number, amount: number, ts = Date.now()): { market: Market, shares: number } => {
-  const shares = sharesFor(market.q, market.b, outcome, amount)
+// the creator's cut of a bet
+export const feeOn = (market: Market, userId: string, amount: number): number =>
+  userId === market.creatorId ? 0 : floorCents(amount * feeRate())
+
+export const buy = (market: Market, userId: string, outcome: number, amount: number, ts = Date.now(), note?: string): { market: Market, shares: number, fee: number } => {
+  const fee = feeOn(market, userId, amount)
+  const net = cents(amount - fee)
+  const shares = sharesFor(market.q, market.b, outcome, net)
   const held = holdingOf(market, userId)
   const holding = { shares: withShares(held.shares, outcome, shares), spent: cents(held.spent + amount) }
-  const next = { ...market, q: withShares(market.q, outcome, shares), pool: market.pool + amount, holdings: { ...market.holdings, [userId]: holding } }
-  return { market: record(next, { ts, userId, outcome, shares, amount }), shares }
+  const next = { ...market, q: withShares(market.q, outcome, shares), pool: market.pool + net, fees: cents((market.fees ?? 0) + fee), holdings: { ...market.holdings, [userId]: holding } }
+  return { market: record(next, { ts, userId, outcome, shares, amount, ...fee ? { fee } : {}, ...note ? { note } : {} }), shares, fee }
+}
+
+// most a bet can spend before outcome's price passes the limit
+export const spendToPrice = (market: Market, userId: string, outcome: number, limit: number): number => {
+  const shares = sharesToPrice(market.q, market.b, outcome, limit)
+  if (shares <= 0) return 0
+  const net = cost(withShares(market.q, outcome, shares), market.b) - cost(market.q, market.b)
+  return floorCents(userId === market.creatorId ? net : net / (1 - feeRate()))
 }
 
 export const sell = (market: Market, userId: string, outcome: number, shares: number, ts = Date.now()): { market: Market, proceeds: number } => {
@@ -307,7 +437,7 @@ export const sell = (market: Market, userId: string, outcome: number, shares: nu
 export interface Settlement {
   payouts: Record<string, number>
   creatorRefund: number
-  // minted per trader, for drawing a crowd
+  // the creator's trade fees
   creatorBonus: number
 }
 
@@ -320,9 +450,8 @@ export const settle = (market: Market, outcome: Outcome): Settlement => {
   }
   const paidOut = Object.values(payouts).reduce((sum, x) => sum + x, 0)
   const creatorRefund = outcome === 'na' ? market.ante : Math.max(0, floorCents(market.pool - paidOut))
-  const traders = Object.keys(market.holdings).filter(id => id !== market.creatorId).length
-  const bonus = outcome === 'na' ? 0 : cents(Math.min(market.ante, traders * creatorBonus()))
-  return { payouts, creatorRefund, creatorBonus: bonus }
+  // n/a refunds spent, fees included
+  return { payouts, creatorRefund, creatorBonus: outcome === 'na' ? 0 : cents(market.fees ?? 0) }
 }
 
 // signed donbucks per person a settlement moves
@@ -332,6 +461,13 @@ export const ledger = (market: Market, settlement: Settlement, sign = 1): Record
   moves[market.creatorId] = (moves[market.creatorId] ?? 0) + sign * (settlement.creatorRefund + settlement.creatorBonus)
   return moves
 }
+
+// the same, piece by piece for the ledgers
+export const movesOf = (market: Market, settlement: Settlement, sign = 1): { userId: string, amount: number, kind: EntryKind }[] => [
+  ...Object.entries(settlement.payouts).map(([userId, paid]) => ({ userId, amount: sign * paid, kind: sign < 0 ? 'undo' as const : 'payout' as const })),
+  { userId: market.creatorId, amount: sign * settlement.creatorRefund, kind: sign < 0 ? 'undo' as const : 'refund' as const },
+  { userId: market.creatorId, amount: sign * settlement.creatorBonus, kind: sign < 0 ? 'undo' as const : 'fees' as const }
+].filter(m => m.amount !== 0)
 
 // what each person made on a resolved market, including the creator's subsidy
 export const profits = (market: Market): Record<string, number> => {
@@ -382,9 +518,32 @@ export const forecastOf = (market: Market, userId: string): number[] | undefined
 
 // whose own doing an auto market is about
 export const subjectOf = (market: Market): string | undefined => {
-  const id = market.oracle?.params.userId
+  const id = market.subject ?? market.oracle?.params.userId
   return typeof id === 'string' ? id : undefined
 }
+
+// auto markets stop trading ahead of the deadline
+const LOCK_MS = DAY_MS
+const LOCK_SHARE = 0.2
+export const tradingEnds = (market: Market): number =>
+  market.oracle ? market.closesAt - Math.min(LOCK_MS, (market.closesAt - market.createdAt) * LOCK_SHARE) : market.closesAt
+
+const DUST = 0.05
+
+// holders and watchers, minus opt-outs
+export const watching = (market: Market): string[] => {
+  const holders = Object.entries(market.holdings).filter(([, h]) => h.shares.some(s => s >= DUST)).map(([id]) => id)
+  const muted = new Set(market.muted ?? [])
+  return [...new Set([...holders, ...market.watchers ?? []])].filter(id => !muted.has(id))
+}
+
+export const setWatching = (market: Market, userId: string, on: boolean): Market => ({
+  ...market,
+  watchers: on ? [...new Set([...market.watchers ?? [], userId])] : (market.watchers ?? []).filter(id => id !== userId),
+  muted: on ? (market.muted ?? []).filter(id => id !== userId) : [...new Set([...market.muted ?? [], userId])]
+})
+
+export const volumeOf = (market: Market): number => market.trades.reduce((sum, t) => sum + Math.abs(t.amount), 0)
 
 export const isBinary = (market: Market): boolean => market.options.length === 2 && market.options.join() === YES_NO.join()
 

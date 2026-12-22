@@ -126,6 +126,7 @@ declare module 'hubot' {
     respond(regex: RegExp, options: ListenerOptions, callback: (res: Response) => unknown): void
     hear(regex: RegExp, callback: (res: Response) => unknown): void
     hear(regex: RegExp, options: ListenerOptions, callback: (res: Response) => unknown): void
+    listen(matcher: (message: TextMessage) => MatchArray | RegExpMatchArray | boolean | null, options: ListenerOptions, callback: (res: Response) => unknown): void
     receiveMiddleware(middleware: Middleware): void
     listenerMiddleware(middleware: (context: ListenerMiddlewareContext) => boolean | Promise<boolean>): void
     responseMiddleware(middleware: (context: ResponseMiddlewareContext) => boolean | Promise<boolean>): void

@@ -52,7 +52,7 @@ describe('Market oracles', () => {
     const { alice, bob } = users(robot)
     const sent = collect(robot)
     await say(robot, bob, 'market wins alice 2 closes in 3 days')
-    assert.match(sent[0]!, /^🔮 Market #1 is open: "Will alice log 2 wins\?"\nYES 50% · NO 50%\n.+ I settle this one myself from the data\./)
+    assert.match(sent[0]!, /^🔮 \*\*#1\*\* Will alice log 2 wins\?\nSettles itself from the data\.\n`YES 50%` ▅\n`NO {2}50%` ▅\n[^]+ I settle this one myself from the data\./)
     await say(robot, alice, 'bet 40 on yes #1')
     await say(robot, alice, 'win fixed the build')
     assert.equal(getMarket(store(robot), 1)!.status, 'open')

@@ -15,6 +15,9 @@ const binary = (): Market => {
   return sell(m, 'u2', 0, 5, T0 + 20 * HOUR).market
 }
 
+// fee-free numbers
+process.env.MARKET_FEE = '0'
+
 describe('chartSvg', () => {
   it('draws one labelled yes line for a binary market, with no legend', () => {
     const svg = chartSvg(binary(), 'UTC', T0 + 30 * HOUR)
