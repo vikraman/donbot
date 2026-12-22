@@ -2,8 +2,8 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 
 import { formatTocks, parseCycle } from '../scripts/Focus.ts'
-import { setupRobot, chat, brainUser } from './helpers/setup.ts'
-import { clock, runDueJobs } from './helpers/fakes.ts'
+import { setupRobot, chat, brainUser, sendReturnsIds } from './helpers/setup.ts'
+import { clock, discordMessage, fakeClient, runDueJobs, tick, withMessage } from './helpers/fakes.ts'
 
 describe('Focus', () => {
   const state = setupRobot('Focus.ts')
@@ -187,5 +187,96 @@ describe('Focus', () => {
     await finishPhase()
     await finishPhase()
     assert.doesNotMatch(sent[3]!, /🕰️ .*5 tocks|🏔️/)
+  })
+})
+
+describe('Focus replies', () => {
+  const state = setupRobot('Focus.ts')
+
+  const started = async (request: string) => {
+    const c = chat(state, { id: 'u1', name: 'alice', room: 'room' })
+    const bob = brainUser(c.robot, 'u2', 'bob')
+    sendReturnsIds(c.robot, 'm')
+    await c.ask(request)
+    await runDueJobs(c.robot, 'focus')
+    const reply = async (text: string, { user = c.user, to = 'm-2' }: { user?: typeof c.user, to?: string | null } = {}) => {
+      withMessage(user, { ...discordMessage('room', String(user.id)), ...to ? { reference: { messageId: to } } : {} })
+      await c.say(text, { user })
+      await tick()
+      withMessage(user, undefined)
+    }
+    const session = () => c.robot.brain.get<{ data: { phase: string, minutes: number, task?: string } }[]>('schedule:focus')![0]?.data
+    return { ...c, bob, reply, session }
+  }
+
+  it('goes again from a reply to the done ping', async () => {
+    const { sent, reply, session, bob } = await started('focus 10m on docs')
+    assert.strictEqual(session(), undefined)
+    await reply('again', { user: bob })
+    assert.strictEqual(sent.at(-1), "That's someone else's session.")
+    await reply('again', { to: null })
+    await reply('nice')
+    assert.strictEqual(session(), undefined)
+    await reply('again')
+    assert.match(sent.at(-1)!, /^🎯 <@u1> is focusing for another 10m on docs\. \S/)
+    assert.deepStrictEqual([session()!.minutes, session()!.task], [10, 'docs'])
+    await reply('another')
+    assert.match(sent.at(-1)!, /^You're already focusing, 10m to go\.$/)
+  })
+  it('skips a break and stops from replies', async () => {
+    const { sent, reply, session } = await started('pomodoro 3 1/1')
+    assert.strictEqual(session()!.phase, 'break')
+    await reply('skip')
+    assert.strictEqual(session()!.phase, 'work')
+    assert.match(sent.at(-1)!, /break's over\. Round 2 of 3/)
+    await reply('skip')
+    assert.strictEqual(sent.at(-1), "You're not on a break.")
+    await reply('stop')
+    assert.strictEqual(session(), undefined)
+    assert.match(sent.at(-1)!, /^🍅 <@u1> done: 1 round, 1m of focus\./)
+  })
+})
+
+describe('Focus controls', () => {
+  const state = setupRobot('Focus.ts', { deferLoad: true })
+
+  interface Out { content: string, components?: { components: { label: string }[] }[], allowedMentions?: { users?: string[] } }
+
+  it('puts the right buttons on each ping, for the owner only', async () => {
+    const outs: Out[] = []
+    const room = { send: async (o: Out | string) => { outs.push(typeof o === 'string' ? { content: o } : o); return { id: `c-${outs.length}` } } }
+    const client = await fakeClient(state, { channels: { cache: new Map<string, unknown>([['room', room]]) } })
+    const { robot, ask } = chat(state, { id: 'u1', name: 'alice', room: 'room' })
+    const labels = (o: Out) => (o.components ?? []).flatMap(r => r.components.map(b => b.label))
+    const press = async (id: string, by: string) => {
+      const said: string[] = []
+      client.emit('interactionCreate', {
+        customId: `ctl|focus|${id}`,
+        user: { id: by },
+        message: { id: `c-${outs.length}` },
+        isButton: () => true,
+        isModalSubmit: () => false,
+        reply: async (o: { content: string }) => { said.push(o.content) },
+        deferReply: async () => {},
+        editReply: async (o: { content: string }) => { said.push(o.content) },
+        deleteReply: async () => {}
+      })
+      await tick()
+      return said
+    }
+    await ask('pomodoro 3 1/1')
+    await runDueJobs(robot, 'focus')
+    assert.deepStrictEqual(labels(outs.at(-1)!), ['Skip break', 'Stop'])
+    assert.deepStrictEqual(outs.at(-1)!.allowedMentions!.users, ['u1'])
+    assert.deepStrictEqual(await press('skip', 'u2'), ["That's someone else's session."])
+    assert.deepStrictEqual(await press('skip', 'u1'), [])
+    assert.deepStrictEqual(labels(outs.at(-1)!), ['Stop'])
+    assert.deepStrictEqual(await press('stop', 'u1'), [])
+    assert.deepStrictEqual(robot.brain.get('schedule:focus'), [])
+    await ask('focus 5m')
+    await runDueJobs(robot, 'focus')
+    assert.deepStrictEqual(labels(outs.at(-1)!), ['Again'])
+    assert.deepStrictEqual(await press('again', 'u1'), [])
+    assert.strictEqual(robot.brain.get<unknown[]>('schedule:focus')!.length, 1)
   })
 })

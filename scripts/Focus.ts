@@ -13,6 +13,9 @@
 //   hubot who's focusing - Lists people focusing or on a break, so you know when to interrupt. Tasks show only in the channel they were set in.
 //   hubot focus stats - Shows your focus time this week and your streak.
 //
+// Notes:
+//   The pings carry Stop, Skip break and Again buttons; replying `stop`, `skip` or `again` to one does the same.
+//
 
 import type { Robot, Response } from 'hubot'
 
@@ -22,7 +25,10 @@ import type { LogEntry } from './lib/eventLog.ts'
 import { mentionFor } from './lib/mention.ts'
 import { defineLines } from './lib/lines.ts'
 import type { LineOptions } from './lib/lines.ts'
-import { postToRoom } from './lib/rooms.ts'
+import { postFiles } from './lib/rooms.ts'
+import * as anchors from './lib/anchors.ts'
+import { buttonRows, defineControls, installControls } from './lib/controls.ts'
+import { required } from './lib/match.ts'
 import { scheduler } from './lib/schedule.ts'
 import type { Job } from './lib/schedule.ts'
 import { getStreak, recordStreak } from './lib/streak.ts'
@@ -202,6 +208,9 @@ export const TOCK_DAY = 4
 export const BIG_WEEK_MINUTES = 10 * 60
 
 const jobId = (userId: string): string => `focus:${userId}`
+const KIND = 'focus'
+// last plain session, for again
+const lastKey = (userId: string): string => `focus:last:${userId}`
 
 const taskSuffix = (task?: string): string => task ? ` on ${task}` : ''
 
@@ -251,7 +260,13 @@ export default async (robot: Robot) => {
   }
 
   const say = async (room: string, ...lines: (string | undefined)[]) => {
-    await postToRoom(robot, room, lines.filter(Boolean).join('\n'), 'focus')
+    await postFiles(robot, room, lines.filter(Boolean).join('\n'), [], { feature: 'focus' })
+  }
+
+  // a ping its owner can answer
+  const ping = async (session: Session, controls: string[], ...lines: (string | undefined)[]) => {
+    const sent = await postFiles(robot, session.room, lines.filter(Boolean).join('\n'), [], { feature: 'focus', pings: [session.userId], components: buttonRows(KIND, controls) })
+    anchors.anchorSent(robot, sent, { kind: KIND, ref: session.userId, room: session.room })
   }
 
   const sessions = scheduler<Session>(robot, 'focus', async (job: Job<Session>) => { await advance(job.data) })
@@ -286,7 +301,8 @@ export default async (robot: Robot) => {
     const cycle = session.cycle
     if (!cycle) {
       const streak = logWork(session, session.minutes)
-      await say(session.room, `⏰ ${mentionFor({ id: session.userId })} ${fmt(session.minutes)} of focus${taskSuffix(session.task)} done. ${doneLine(vars(session), opts(session))}`, parked(session), streak)
+      robot.brain.set(lastKey(session.userId), { minutes: session.minutes, task: session.task })
+      await ping(session, ['again'], `⏰ ${mentionFor({ id: session.userId })} ${fmt(session.minutes)} of focus${taskSuffix(session.task)} done. ${doneLine(vars(session), opts(session))}`, parked(session), streak)
       return
     }
     if (session.phase === 'work') {
@@ -302,12 +318,12 @@ export default async (robot: Robot) => {
       const icon = cycle.tock ? '🕰️' : '🍅'
       const hint = cycle.tock ? `Next tock stays on ${session.task}; \`tock on <task>\` changes it.` : undefined
       const set = !cycle.tock && cycle.round % POMODORO_STREAK === 0 ? pomodoroStreakLine(vars(session), opts(session)) : undefined
-      await say(session.room, `${icon} ${mentionFor({ id: session.userId })} ${unitName(cycle)} ${roundLabel(cycle)} done. ☕ ${fmt(brk.minutes)} ${kind}: ${breakLine(vars(session), opts(session))}`, set, parked(session), hint, streak)
+      await ping(session, ['skip', 'stop'], `${icon} ${mentionFor({ id: session.userId })} ${unitName(cycle)} ${roundLabel(cycle)} done. ☕ ${fmt(brk.minutes)} ${kind}: ${breakLine(vars(session), opts(session))}`, set, parked(session), hint, streak)
       return
     }
     const next = startWork(session, { ...cycle, round: cycle.round + 1 })
     const label = cycle.tock ? 'Tock' : 'Round'
-    await say(session.room, `⏰ ${mentionFor({ id: session.userId })} break's over. ${label} ${roundLabel(next.cycle!)}, ${fmt(next.minutes)}${taskSuffix(session.task)}. ${goLine(vars(next), opts(next))}`)
+    await ping(session, ['stop'], `⏰ ${mentionFor({ id: session.userId })} break's over. ${label} ${roundLabel(next.cycle!)}, ${fmt(next.minutes)}${taskSuffix(session.task)}. ${goLine(vars(next), opts(next))}`)
   }
 
   const busy = async (res: Response): Promise<boolean> => {
@@ -405,22 +421,18 @@ export default async (robot: Robot) => {
     await res.send(`🍅 Pomodoros${taskSuffix(task)}: ${cycle.work}m work, ${cycle.short}m breaks, ${cycle.long}m every ${cycle.longEvery}th, ${plan}. Round 1, go!`)
   })
 
-  robot.respond(/skip(?: the)? break$/i, { id: 'focus.skip' }, async res => {
-    const job = sessions.get(jobId(res.message.user.id))
-    if (!job || job.data.phase !== 'break') {
-      await res.send("You're not on a break.")
-      return
-    }
+  // these return what to tell only the asker
+  const skipFor = async (userId: string): Promise<string | undefined> => {
+    const job = sessions.get(jobId(userId))
+    if (!job || job.data.phase !== 'break') return "You're not on a break."
     sessions.remove(job.id)
     await advance(job.data)
-  })
+    return undefined
+  }
 
-  robot.respond(/focus stop$|(?:stop|done) focusing$|(?:pomodoro|tock) stop$|stop (?:pomodoros?|tocks?)$/i, { id: 'focus.stop' }, async res => {
-    const job = sessions.get(jobId(res.message.user.id))
-    if (!job) {
-      await res.send("You're not in a focus session.")
-      return
-    }
+  const stopFor = async (userId: string): Promise<string | undefined> => {
+    const job = sessions.get(jobId(userId))
+    if (!job) return "You're not in a focus session."
     sessions.remove(job.id)
     const session = job.data
     const worked = session.phase === 'work' ? Math.floor((Date.now() - session.startedAt) / MINUTE_MS) : 0
@@ -428,13 +440,57 @@ export default async (robot: Robot) => {
     const streak = counted ? logWork(session, counted) : undefined
     if (session.cycle) {
       await finishCycle(session, { ...session.cycle, focused: session.cycle.focused + counted }, streak)
-      return
+      return undefined
     }
-    if (!counted) {
-      await res.send('Focus session cancelled.')
-      return
-    }
+    if (!counted) return 'Focus session cancelled.'
     await say(session.room, `${mentionFor({ id: session.userId })} stopped after ${fmt(counted)}${taskSuffix(session.task)}. Still counts.`, parked(session), streak)
+    return undefined
+  }
+
+  // the last plain session over again
+  const againFor = async (userId: string, room: string): Promise<string | undefined> => {
+    const last = robot.brain.get<{ minutes: number, task?: string }>(lastKey(userId))
+    if (!last) return 'Nothing to repeat yet. `focus` starts a session.'
+    const existing = sessions.get(jobId(userId))
+    if (existing) return `You're already ${existing.data.phase === 'break' ? 'on a break' : 'focusing'}, ${formatDuration(existing.at - Date.now(), { round: Math.ceil })} to go.`
+    const session: Session = { userId, room, startedAt: Date.now(), minutes: last.minutes, phase: 'work', task: last.task }
+    schedule(session)
+    await say(room, `🎯 ${mentionFor({ id: userId })} is focusing for another ${fmt(last.minutes)}${taskSuffix(last.task)}. ${startTail(vars(session), opts(session))}`)
+    return undefined
+  }
+
+  type Act = 'stop' | 'skip' | 'again'
+  const acts: Record<Act, (userId: string, room: string) => Promise<string | undefined>> = { stop: stopFor, skip: skipFor, again: againFor }
+
+  const control = (id: Act, label: string, emoji: string) => ({
+    id,
+    label,
+    emoji,
+    run: (ctx: { anchor: anchors.Anchor, userId: string, room: string }) =>
+      ctx.anchor.ref === ctx.userId ? acts[id](ctx.userId, ctx.room) : "That's someone else's session."
+  })
+
+  defineControls({ kind: KIND, feature: 'focus', controls: [control('again', 'Again', '🎯'), control('skip', 'Skip break', '⏭️'), control('stop', 'Stop', '⏹️')] })
+  installControls(robot)
+  anchors.hearReplies(robot, KIND, /^\s*(again|another|skip(?: the)? break|skip|stop)[.!]?\s*$/i)
+
+  // only as a reply to your own ping
+  robot.respond(/(again|another|skip|stop)[.!]?$/i, { id: 'focus.reply' }, async res => {
+    const about = anchors.replyAnchor(robot, res, KIND)
+    if (!about) return
+    const word = required(res.match, 1).toLowerCase()
+    const said = about.ref === res.message.user.id ? await acts[word === 'another' ? 'again' : word as Act](about.ref, res.message.room) : "That's someone else's session."
+    if (said) await res.send(said)
+  })
+
+  robot.respond(/skip(?: the)? break$/i, { id: 'focus.skip' }, async res => {
+    const said = await skipFor(res.message.user.id)
+    if (said) await res.send(said)
+  })
+
+  robot.respond(/focus stop$|(?:stop|done) focusing$|(?:pomodoro|tock) stop$|stop (?:pomodoros?|tocks?)$/i, { id: 'focus.stop' }, async res => {
+    const said = await stopFor(res.message.user.id)
+    if (said) await res.send(said)
   })
 
   robot.respond(/who(?:'s| is) focusing\??$/i, { id: 'focus.who' }, async res => {
