@@ -10,24 +10,29 @@
 //   hubot list reminders - Shows pending reminders in this room, numbered.
 //   hubot my reminders - Shows your pending reminders in this room.
 //   hubot cancel reminder <n> - Cancels reminder <n> from the list.
+//   hubot snooze [<when>] - As a reply to a reminder: again later, e.g. snooze 2h, snooze until tomorrow at 9. An hour if you don't say.
+//   hubot done - As a reply to a reminder: marks it done. `stop` ends a repeating one.
 //
 
 import type { Robot, Response } from 'hubot'
 
 import { required } from './lib/match.ts'
 import { mentionFor } from './lib/mention.ts'
-import { postToRoom } from './lib/rooms.ts'
+import { editMessage, postFiles } from './lib/rooms.ts'
+import * as anchors from './lib/anchors.ts'
+import { addReactions, buttonRows, defineControls, installControls } from './lib/controls.ts'
+import { randomId } from './lib/random.ts'
 import { scheduler } from './lib/schedule.ts'
 import type { Job } from './lib/schedule.ts'
 import { DAY_MS, describeRepeat, formatWhen, HOUR_MS } from './lib/time.ts'
 import type { When } from './lib/time.ts'
-import { findWhen } from './lib/when.ts'
+import { findWhen, parseDuration, parseWhen } from './lib/when.ts'
 import { tzNote, userTz } from './lib/timezone.ts'
 import { defineFeature } from './lib/features.ts'
 import { peopleFor } from './lib/spaces.ts'
 import { isOwner } from './lib/owner.ts'
 
-defineFeature({ id: 'remind', label: 'Reminders', level: 'professional', help: ['hubot remind', 'hubot list reminders', 'hubot my reminders', 'hubot cancel reminder'] })
+defineFeature({ id: 'remind', label: 'Reminders', level: 'professional', help: ['hubot remind', 'hubot list reminders', 'hubot my reminders', 'hubot cancel reminder', 'hubot snooze', 'hubot done'] })
 
 const LEGACY_KEY = 'reminders'
 
@@ -43,6 +48,30 @@ interface Reminder {
   room: string
   message: string
   byId?: string
+}
+
+// a delivered reminder, for snoozing
+interface Fired extends Reminder {
+  tz: string
+  at: number
+  // the repeating job it came from
+  job?: string
+  state?: 'done' | 'snoozed' | 'stopped'
+}
+
+const KIND = 'remind'
+const FIRED_KEY = 'remind:fired'
+export const MAX_FIRED = 300
+export const SNOOZE_MS = HOUR_MS
+
+// "2h", "for 2h", "until tomorrow at 9", nothing
+export const snoozeAt = (text: string, tz: string, now = Date.now()): number | undefined => {
+  const t = text.trim().replace(/^(?:for|until|till|to)\s+/i, '')
+  if (!t) return now + SNOOZE_MS
+  const ms = parseDuration(t)
+  if (ms) return now + ms
+  const when = parseWhen(t, tz, now)
+  return when && !when.repeat ? when.at : undefined
 }
 
 interface LegacyReminder {
@@ -120,9 +149,104 @@ const listLine = (job: Job<Reminder>, n: number): string => {
 }
 
 export default async (robot: Robot) => {
+  const fired = (): Record<string, Fired> => robot.brain.get<Record<string, Fired>>(FIRED_KEY) ?? {}
+  const saveFired = (ref: string, f: Fired) => {
+    const all = { ...fired(), [ref]: f }
+    const refs = Object.keys(all)
+    for (const old of refs.sort((x, y) => all[x]!.at - all[y]!.at).slice(0, Math.max(0, refs.length - MAX_FIRED))) delete all[old]
+    robot.brain.set(FIRED_KEY, all)
+  }
+
+  const textOf = (r: Reminder): string =>
+    `${mentionOf(r)} ${r.message ? `reminder: ${r.message}` : 'here is the reminder you asked for.'}`
+
   const reminders = scheduler<Reminder>(robot, 'remind', async job => {
-    const text = job.data.message ? `reminder: ${job.data.message}` : 'here is the reminder you asked for.'
-    await postToRoom(robot, job.data.room, `${mentionOf(job.data)} ${text}`, 'remind')
+    const ref = randomId()
+    const once = !job.repeat
+    const hint = once ? '↩️ Reply `snooze 2h` or `done`.' : '↩️ Reply `snooze 2h`, or `stop` to end it.'
+    const sent = await postFiles(robot, job.data.room, `${textOf(job.data)}\n${hint}`, [], {
+      feature: 'remind',
+      pings: job.data.targetId ? [job.data.targetId] : [],
+      components: once ? buttonRows(KIND) : []
+    })
+    if (anchors.anchorSent(robot, sent, { kind: KIND, ref, room: job.data.room }).length === 0) return
+    saveFired(ref, { ...job.data, tz: job.tz, at: Date.now(), ...once ? {} : { job: job.id } })
+    if (once) void addReactions(sent, KIND)
+  })
+
+  type How = 'done' | 'stop' | { at: number }
+
+  // done, stopped or again later
+  const settle = async (ref: string, messageId: string | undefined, userId: string, how: How, owner = false): Promise<string> => {
+    const f = fired()[ref]
+    if (!f) return "I've lost track of that reminder."
+    if (f.targetId && ![f.targetId, f.byId].includes(userId) && !owner) return "That reminder isn't yours."
+    if (f.state) return `That one is already ${f.state}.`
+    const redraw = (mark: string, note = '') => {
+      if (messageId) void editMessage(robot, f.room, messageId, `${mark} ${textOf(f)}${note}`, { components: [] })
+    }
+    if (how === 'done') {
+      saveFired(ref, { ...f, state: 'done' })
+      redraw('✅')
+      return 'Done ✅'
+    }
+    if (how === 'stop') {
+      if (!f.job) return "That one doesn't repeat. `done` marks it done."
+      reminders.remove(f.job)
+      saveFired(ref, { ...f, state: 'stopped' })
+      redraw('🛑', ' (stopped)')
+      return `Stopped: ${f.message || NO_MESSAGE}`
+    }
+    const tz = userTz(robot, userId)
+    const { tz: _, at: __, job: ___, state: ____, ...data } = f
+    reminders.add({ at: how.at, tz, data })
+    saveFired(ref, { ...f, state: 'snoozed' })
+    const again = `${formatWhen(how.at, tz)}${tzNote(tz)}`
+    redraw('💤', ` (again ${again})`)
+    return `Ok, again ${again}${f.message ? `: ${f.message}` : '.'}`
+  }
+
+  defineControls({
+    kind: KIND,
+    feature: 'remind',
+    controls: [
+      { id: 'done', label: 'Done', emoji: '✅', style: 'success', reaction: true, run: async ctx => { const said = await settle(ctx.anchor.ref, ctx.messageId, ctx.userId, 'done'); return ctx.via === 'reaction' && said.startsWith('Done') ? undefined : said } },
+      { id: 'hour', label: '+1h', emoji: '💤', reaction: true, run: ctx => settle(ctx.anchor.ref, ctx.messageId, ctx.userId, { at: Date.now() + SNOOZE_MS }) },
+      { id: 'day', label: 'Tomorrow', run: ctx => settle(ctx.anchor.ref, ctx.messageId, ctx.userId, { at: Date.now() + DAY_MS }) }
+    ]
+  })
+  installControls(robot)
+  anchors.hearReplies(robot, KIND, /^\s*(snooze|done|stop)\b/i)
+
+  // the reminder replied to, else your latest here
+  const about = (res: Response): { ref: string, messageId?: string } | undefined => {
+    const replied = anchors.replyAnchor(robot, res, KIND)
+    if (replied) return { ref: replied.ref, messageId: anchors.repliedTo(res) }
+    const mine = Object.entries(fired())
+      .filter(([, f]) => f.room === res.message.room && !f.state && [f.targetId, f.byId].includes(res.message.user.id))
+      .sort(([, x], [, y]) => y.at - x.at)[0]
+    return mine ? { ref: mine[0] } : undefined
+  }
+
+  robot.respond(/snooze(?: (.+?))?[.!]?$/i, { id: 'remind.snooze' }, async res => {
+    const target = about(res)
+    if (!target) {
+      await res.send('Reply to a reminder to snooze it.')
+      return
+    }
+    const at = snoozeAt(res.match[1] ?? '', userTz(robot, res.message.user.id))
+    if (!at || at <= Date.now()) {
+      await res.send("I couldn't read that time. Try `snooze 2h` or `snooze until tomorrow at 9`.")
+      return
+    }
+    await res.send(await settle(target.ref, target.messageId, res.message.user.id, { at }, isOwner(res)))
+  })
+
+  // only as replies, other features hear these too
+  robot.respond(/(done|stop)[.!]?$/i, { id: 'remind.settle' }, async res => {
+    const replied = anchors.replyAnchor(robot, res, KIND)
+    if (!replied) return
+    await res.send(await settle(replied.ref, anchors.repliedTo(res), res.message.user.id, required(res.match, 1).toLowerCase() as 'done' | 'stop', isOwner(res)))
   })
 
   // pre-scheduler reminders

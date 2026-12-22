@@ -1,12 +1,14 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { MAX_PER_PERSON, parseRequest } from '../scripts/Remind.ts'
-import { setupRobot, chat, brainUser } from './helpers/setup.ts'
-import { clock, runDueJobs, tick } from './helpers/fakes.ts'
+import { MAX_PER_PERSON, parseRequest, snoozeAt } from '../scripts/Remind.ts'
+import { setupRobot, chat, brainUser, sendReturnsIds } from './helpers/setup.ts'
+import { clock, discordMessage, fakeClient, runDueJobs, tick, withMessage } from './helpers/fakes.ts'
 
 // mon 2026-11-16 10:00 utc
 const NOW = Date.UTC(2026, 10, 16, 10, 0)
+
+const HINT = '\n↩️ Reply `snooze 2h` or `done`.'
 
 describe('Remind request parsing', () => {
   it('splits time-first and time-last phrasings', () => {
@@ -67,7 +69,7 @@ describe('Remind', () => {
       "Ok, I'll remind you every 2 days, starting tomorrow at 8am: stretch"
     ])
     await runDueJobs(robot, 'remind')
-    assert.ok(sent.includes('<@test-user> here is the reminder you asked for.'))
+    assert.ok(sent.includes('<@test-user> here is the reminder you asked for.' + HINT))
   })
   it('names the timezone only when it is not the default', async () => {
     clock(NOW)
@@ -94,7 +96,7 @@ describe('Remind', () => {
     const { robot, sent, ask } = chat(state)
     await ask('remind me in 5 minutes to stretch')
     await runDueJobs(robot, 'remind')
-    assert.strictEqual(sent[1], '<@test-user> reminder: stretch')
+    assert.strictEqual(sent[1], '<@test-user> reminder: stretch' + HINT)
     assert.deepStrictEqual(robot.brain.get('schedule:remind'), [])
   })
   it('notifies the target, by name or mention', async () => {
@@ -104,7 +106,7 @@ describe('Remind', () => {
     await ask('remind bob to stretch in 1 minute')
     assert.strictEqual(sent[0], "Ok, I'll remind <@bob-id> in 1 minute: stretch")
     await runDueJobs(robot, 'remind')
-    assert.strictEqual(sent[1], '<@bob-id> reminder: stretch')
+    assert.strictEqual(sent[1], '<@bob-id> reminder: stretch' + HINT)
     await ask('remind <@12345> in 5 minutes to review')
     assert.strictEqual(sent[2], "Ok, I'll remind <@12345> in 5 minutes: review")
   })
@@ -178,7 +180,7 @@ describe('Remind', () => {
     robot.brain.emit('connected')
     assert.strictEqual(robot.brain.get('reminders'), null)
     await tick(80)
-    assert.strictEqual(sent[0], '<@bob-id> reminder: legacy')
+    assert.strictEqual(sent[0], '<@bob-id> reminder: legacy' + HINT)
   })
   it('limits reminders per person and hourly repeats for others', async () => {
     delete process.env.OWNER_USER_ID
@@ -191,5 +193,156 @@ describe('Remind', () => {
     robot.brain.set('schedule:remind', Array.from({ length: MAX_PER_PERSON }, (_, i) => ({ id: `r${i}`, at: Date.now() + 3_600_000, tz: 'UTC', data: { targetId: 'test-user', targetName: 'x', room: 'other', message: 'm', byId: 'test-user' } })))
     await ask('remind me in 5 minutes to stretch')
     assert.match(sent[2]!, new RegExp(`^You already have ${MAX_PER_PERSON} reminders set`))
+  })
+})
+
+describe('Remind snoozing', () => {
+  const state = setupRobot('Remind.ts', { envVars: ['OWNER_USER_ID', 'DEFAULT_TIMEZONE'] })
+
+  interface Stored { at: number, data: { message: string, targetId?: string } }
+  const jobs = () => state.robot.brain.get<Stored[]>('schedule:remind') ?? []
+
+  // fire one reminder, then say things as replies to it
+  const fired = async (request = 'remind me in 5 minutes to stretch') => {
+    const c = chat(state)
+    sendReturnsIds(c.robot, 'm')
+    await c.ask(request)
+    await runDueJobs(c.robot, 'remind')
+    const reply = async (text: string, { to = 'm-2', user = c.user, named = false }: { to?: string | null, user?: typeof c.user, named?: boolean } = {}) => {
+      withMessage(user, { ...discordMessage('test-room', String(user.id)), ...to ? { reference: { messageId: to } } : {} })
+      await c.say(named ? `@${c.robot.name} ${text}` : text, { user })
+      await tick()
+      withMessage(user, undefined)
+    }
+    return { ...c, reply }
+  }
+
+  it('reads snooze times', () => {
+    assert.equal(snoozeAt('', 'UTC', NOW), NOW + 3_600_000)
+    assert.equal(snoozeAt('2h', 'UTC', NOW), NOW + 7_200_000)
+    assert.equal(snoozeAt('for 30 minutes', 'UTC', NOW), NOW + 1_800_000)
+    assert.equal(snoozeAt('until tomorrow at 9', 'UTC', NOW), Date.UTC(2026, 10, 17, 9, 0))
+    assert.equal(snoozeAt('every day at 9', 'UTC', NOW), undefined)
+    assert.equal(snoozeAt('whenever', 'UTC', NOW), undefined)
+  })
+  it('snoozes by a plain reply', async () => {
+    const { sent, reply } = await fired()
+    assert.deepEqual(jobs(), [])
+    await reply('snooze 2h')
+    assert.match(sent[2]!, /^Ok, again .*: stretch$/)
+    assert.equal(jobs().length, 1)
+    assert.equal(jobs()[0]!.data.message, 'stretch')
+    assert.ok(Math.abs(jobs()[0]!.at - Date.now() - 7_200_000) < 5000)
+    // once only
+    await reply('snooze')
+    assert.equal(sent[3], 'That one is already snoozed.')
+    assert.equal(jobs().length, 1)
+  })
+  it('marks done by a plain reply and leaves chatter alone', async () => {
+    const { sent, reply } = await fired()
+    await reply('thanks, will do')
+    await reply('done', { to: 'elsewhere' })
+    await reply('done', { to: null })
+    assert.equal(sent.length, 2)
+    await reply('done')
+    assert.equal(sent[2], 'Done ✅')
+    await reply('snooze 1h')
+    assert.equal(sent[3], 'That one is already done.')
+  })
+  it('snoozes your latest reminder without a reply', async () => {
+    const { sent, reply } = await fired()
+    await reply('snooze 10m', { to: null, named: true })
+    assert.match(sent[2]!, /^Ok, again /)
+    await reply('snooze 10m', { to: null, named: true })
+    assert.equal(sent[3], 'Reply to a reminder to snooze it.')
+  })
+  it('refuses strangers and unreadable times', async () => {
+    const { robot, sent, reply } = await fired()
+    await reply('snooze', { user: brainUser(robot, 'eve-id', 'eve') })
+    assert.equal(sent[2], "That reminder isn't yours.")
+    await reply('snooze until whenever')
+    assert.match(sent[3]!, /^I couldn't read that time/)
+    assert.deepEqual(jobs(), [])
+  })
+  it('stops a repeating reminder by reply', async () => {
+    const { sent, reply } = await fired('remind me every 2 hours to drink water')
+    assert.equal(sent[1], '<@test-user> reminder: drink water\n↩️ Reply `snooze 2h`, or `stop` to end it.')
+    assert.equal(jobs().length, 1)
+    await reply('stop')
+    assert.equal(sent[2], 'Stopped: drink water')
+    assert.deepEqual(jobs(), [])
+  })
+})
+
+describe('Remind controls', () => {
+  const state = setupRobot('Remind.ts', { envVars: ['OWNER_USER_ID', 'DEFAULT_TIMEZONE'], deferLoad: true })
+
+  interface Out { content: string, components?: { components: { label: string }[] }[], allowedMentions?: { users?: string[] } }
+
+  const discord = async () => {
+    const outs: Out[] = []
+    const edits: (Out & { id: string })[] = []
+    const reacts: string[] = []
+    const channel = {
+      send: async (o: Out | string) => {
+        outs.push(typeof o === 'string' ? { content: o } : o)
+        return { id: `c-${outs.length}`, react: async (emoji: string) => { reacts.push(emoji) } }
+      },
+      messages: { edit: async (id: string, o: Out) => { edits.push({ id, ...o }) } }
+    }
+    const client = await fakeClient(state, { channels: { cache: new Map<string, unknown>([['test-room', channel]]) } })
+    return { client, outs, edits, reacts, ...chat(state) }
+  }
+
+  const press = async (client: Awaited<ReturnType<typeof discord>>['client'], id: string, userId: string, messageId: string) => {
+    const said: string[] = []
+    client.emit('interactionCreate', {
+      customId: `ctl|remind|${id}`,
+      user: { id: userId },
+      message: { id: messageId },
+      isButton: () => true,
+      isModalSubmit: () => false,
+      reply: async (o: { content: string }) => { said.push(o.content) },
+      deferReply: async () => {},
+      editReply: async (o: { content: string }) => { said.push(o.content) },
+      deleteReply: async () => {}
+    })
+    await tick()
+    return said
+  }
+
+  it('puts buttons and reactions on one-off reminders only', async () => {
+    const { robot, outs, reacts, ask } = await discord()
+    await ask('remind me in 5 minutes to stretch')
+    await ask('remind me every 2 hours to drink water')
+    await runDueJobs(robot, 'remind')
+    const once = outs.find(o => o.content.includes('stretch'))!
+    assert.deepEqual(once.components![0]!.components.map(b => b.label), ['Done', '+1h', 'Tomorrow'])
+    assert.deepEqual(once.allowedMentions!.users, ['test-user'])
+    assert.deepEqual(reacts, ['✅', '💤'])
+    assert.equal(outs.some(o => o.content.includes('drink water') && o.components), false)
+  })
+  it('snoozes and finishes from the buttons', async () => {
+    const { robot, client, outs, edits, ask } = await discord()
+    await ask('remind me in 5 minutes to stretch')
+    await runDueJobs(robot, 'remind')
+    const id = `c-${outs.findIndex(o => o.content.includes('reminder: stretch')) + 1}`
+    assert.deepEqual(await press(client, 'hour', 'eve-id', id), ["That reminder isn't yours."])
+    assert.match((await press(client, 'hour', 'test-user', id))[0]!, /^Ok, again .*: stretch$/)
+    assert.match(edits[0]!.content, /^💤 <@test-user> reminder: stretch \(again /)
+    assert.deepEqual(edits[0]!.components, [])
+    assert.equal(robot.brain.get<unknown[]>('schedule:remind')!.length, 1)
+    assert.deepEqual(await press(client, 'done', 'test-user', id), ['That one is already snoozed.'])
+  })
+  it('marks done from a reaction without a reply', async () => {
+    const { robot, client, outs, edits, ask } = await discord()
+    await ask('remind me in 5 minutes to stretch')
+    await runDueJobs(robot, 'remind')
+    const at = outs.findIndex(o => o.content.includes('reminder: stretch'))
+    const before = outs.length
+    client.emit('messageReactionAdd', { emoji: { name: '✅' }, message: { id: `c-${at + 1}`, channelId: 'test-room' } }, { id: 'test-user' })
+    await tick()
+    assert.equal(edits[0]!.content, '✅ <@test-user> reminder: stretch')
+    assert.equal(outs.length, before)
   })
 })
