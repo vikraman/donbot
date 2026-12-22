@@ -295,11 +295,14 @@ export default async (robot: Robot) => {
   robot.respond(/privacy$/i, { id: 'policy.privacy' }, async res => {
     const passive = visible().filter(f => f.passive)
     const rows = passive.map(f => `${policy.allows(res, f.id) ? '👁 on' : '⛔ off'} **${f.label}**${f.stores ? `: ${f.stores}` : ''}`)
+    // kept only when someone asks
+    const asked = visible().filter(f => !f.passive && f.stores && policy.allows(res, f.id)).map(f => `📝 on request **${f.label}**: ${f.stores}`)
     await res.send([
       `What ${robot.name} reads or keeps from ordinary messages here:`,
       ...rows,
+      ...asked,
       'Commands you send it are handled like any other message. Names, scores and seen times stay within this server, but anyone here can see them, including activity from channels they can\'t read.',
-      `Activity logs (kudos, wins, focus, standups, GitHub) are kept for ${LOG_RETENTION_MS / DAY_MS} days; names, scores and seen times have no expiry.`
+      `Activity logs (kudos, wins, focus, standups, GitHub) are kept for ${LOG_RETENTION_MS / DAY_MS} days; names, scores and seen times have no expiry. Session logs stay until their author deletes them.`
     ].join('\n'))
   })
 

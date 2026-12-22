@@ -51,5 +51,5 @@ export const postFiles = async (robot: Robot, room: string, text: string, files:
       robot.logger.warn(`rooms: couldn't send files in ${room}: ${String(error)}`)
     }
   }
-  return postToRoom(robot, room, files.length ? `${text}\n(couldn't attach the images)` : text)
+  return postToRoom(robot, room, files.length ? `${text}\n(couldn't attach the files)` : text)
 }
