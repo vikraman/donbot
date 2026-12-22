@@ -114,7 +114,7 @@ describe('Social', () => {
     const sent = collect(state.robot)
     const msg = message('m1', { content: 'Coherence for <@42>\nalt: Diagram of a pentagon' })
     await reactTo(client, msg, '📣', 'alice')
-    assert.match(sent.at(-1)!, /^📣 To Mastodon and Bluesky today at .*, ❌ to stop\./)
+    assert.match(sent.at(-1)!, /^📣 To Mastodon and Bluesky today at .*, ❌ or reply `cancel` to stop\./)
     assert.strictEqual(calls.length, 0)
     msg.content = 'Coherence for <@42>, fixed\nalt: Diagram of a pentagon'
     await runDueJobs(state.robot, 'social')
@@ -130,6 +130,89 @@ describe('Social', () => {
     await reactTo(client, msg, '📣', 'alice')
     await runDueJobs(state.robot, 'social')
     assert.strictEqual(calls.length, 2)
+  })
+
+  // sends get ids and keep their buttons
+  const withIds = (client: EventEmitter) => {
+    const channel = (client as unknown as { channels: { cache: Map<string, { send: (o: unknown) => Promise<unknown> }> } }).channels.cache.get('boards')!
+    const send = channel.send
+    const outs: { id: string, content: string, labels: string[] }[] = []
+    channel.send = async (o: unknown) => {
+      await send(o)
+      const out = o as { content: string, components?: { components: { label: string }[] }[] }
+      outs.push({ id: `b-${outs.length + 1}`, content: out.content, labels: (out.components ?? []).flatMap(r => r.components.map(b => b.label)) })
+      return { id: outs.at(-1)!.id }
+    }
+    return outs
+  }
+
+  const press = async (client: EventEmitter, id: string, messageId: string, by: string) => {
+    const said: string[] = []
+    client.emit('interactionCreate', {
+      customId: `ctl|social|${id}`,
+      user: { id: by },
+      message: { id: messageId },
+      isButton: () => true,
+      isModalSubmit: () => false,
+      reply: async (o: { content: string }) => { said.push(o.content) },
+      deferReply: async () => {},
+      editReply: async (o: { content: string }) => { said.push(o.content) },
+      deleteReply: async () => {}
+    })
+    for (let i = 0; i < 6; i++) await settle()
+    return said
+  }
+
+  it('cancels, sends now and deletes from the buttons', async () => {
+    const client = await start()
+    const outs = withIds(client)
+    const msg = message('m1', { staff: ['dana'] })
+    await reactTo(client, msg, '📣', 'alice')
+    assert.deepStrictEqual(outs[0]!.labels, ['Cancel', 'Send now'])
+    // strangers are told privately
+    assert.deepStrictEqual(await press(client, 'cancel', 'b-1', 'mallory'), ['📣 Poster or channel staff only.'])
+    assert.strictEqual(outs.length, 1)
+    assert.deepStrictEqual(await press(client, 'cancel', 'b-1', 'dana'), [])
+    assert.strictEqual(outs.at(-1)!.content, '📣 Cancelled.')
+    assert.strictEqual(state.robot.brain.get<{ status: string }>('social:post:m1')!.status, 'cancelled')
+    assert.deepStrictEqual(await press(client, 'now', 'b-1', 'alice'), ['📣 Nothing is queued or posted for that photo.'])
+
+    await reactTo(client, msg, '📣', 'alice')
+    const preview = outs.at(-1)!.id
+    await press(client, 'now', preview, 'alice')
+    await new Promise(resolve => setTimeout(resolve, 60))
+    assert.strictEqual(calls.length, 2)
+    const posted = outs.at(-1)!
+    assert.match(posted.content, /^📣 Posted:/)
+    assert.deepStrictEqual(posted.labels, ['Delete'])
+    assert.deepStrictEqual(await press(client, 'cancel', posted.id, 'alice'), ['📣 That one has already gone out. `delete` takes it down.'])
+    await press(client, 'delete', posted.id, 'alice')
+    assert.deepStrictEqual(removed.sort(), ['bluesky-ref', 'mastodon-ref'])
+    assert.match(outs.at(-1)!.content, /^🗑️ Deleted from Mastodon and Bluesky\./)
+  })
+
+  it('takes cancel and delete as replies to its own messages', async () => {
+    const client = await start()
+    const outs = withIds(client)
+    const sent = collect(state.robot)
+    const alice = brainUser(state.robot, 'alice', 'alice')
+    const reply = async (to: string, text: string) => {
+      withMessage(alice, { ...discordMessage('boards', 'alice'), reference: { messageId: to } })
+      await state.robot.adapter.say(alice, text, 'boards')
+      for (let i = 0; i < 6; i++) await settle()
+      withMessage(alice, undefined)
+    }
+    const msg = message('m1')
+    await reactTo(client, msg, '📣', 'alice')
+    await reply('b-1', 'looks good')
+    await reply('elsewhere', 'cancel')
+    assert.strictEqual(state.robot.brain.get<{ status: string }>('social:post:m1')!.status, 'queued')
+    await reply('b-1', 'cancel')
+    assert.strictEqual(sent.at(-1), '📣 Cancelled.')
+    await reactTo(client, msg, '📣', 'alice')
+    await runDueJobs(state.robot, 'social')
+    await reply(outs.at(-1)!.id, 'delete')
+    assert.match(sent.at(-1)!, /^🗑️ Deleted from Mastodon and Bluesky\./)
   })
 
   it('nudges for missing alt text and uses the default', async () => {
@@ -315,7 +398,7 @@ describe('Social', () => {
     assert.strictEqual(sent.at(-1), `📣 Already on Bluesky. This channel doesn't send to Mastodon, \`${state.robot.name} social here bluesky mastodon\` adds it.`)
     state.robot.brain.set('social:channel:boards', { ...rule, targets: ['mastodon', 'bluesky'] })
     await reactTo(client, msg, '📣', 'alice')
-    assert.match(previews.at(-1)!.content, /^📣 To Mastodon today at .*, ❌ to stop\. Already on Bluesky\./)
+    assert.match(previews.at(-1)!.content, /^📣 To Mastodon today at .*, ❌ or reply `cancel` to stop\. Already on Bluesky\./)
     await runDueJobs(state.robot, 'social')
     assert.deepStrictEqual(calls.map(c => c.target), ['bluesky', 'mastodon'])
     assert.match(sent.at(-1)!, /^📣 Posted:\nBluesky: <.*>\nMastodon: <https:\/\/mastodon\.example\/p\/2>$/)

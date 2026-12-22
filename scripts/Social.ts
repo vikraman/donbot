@@ -12,6 +12,7 @@
 // Notes:
 //   Off until someone who can manage the server runs "hubot enable social server".
 //   React 📣 on a message with 1-4 photos to queue it, ❌ (or removing your 📣) cancels it, 🗑️ deletes it once sent.
+//   The preview has Cancel and Send now buttons, and the posted notice a Delete button; replying `cancel`, `send now` or `delete` to either does the same.
 //   📣 again on a sent photo sends it to accounts it missed, e.g. one set up later.
 //   The caption is the message text, and edits count until it goes. Lines like "alt: …" or "alt 2: …" describe the photos.
 //   Photos are resized and stripped of metadata (including location), and boards are cleaned up, cropped and straightened.
@@ -36,6 +37,8 @@ import { allowsRoom } from './lib/policy.ts'
 import { reactionGuard } from './lib/reactionGuard.ts'
 import { baseEmoji } from './lib/reactions.ts'
 import { channelOf, postFiles } from './lib/rooms.ts'
+import * as anchors from './lib/anchors.ts'
+import { buttonRows, defineControls, installControls } from './lib/controls.ts'
 import { MAX_ATTEMPTS, scheduler } from './lib/schedule.ts'
 import type { Job } from './lib/schedule.ts'
 import { HOUR_MS, MINUTE_MS, formatWhen } from './lib/time.ts'
@@ -57,6 +60,8 @@ const SEND = '📣'
 const CANCEL = '❌'
 const RETRACT = '🗑️'
 const DONE = '✅'
+
+const KIND = 'social'
 
 const DEFAULT_HOLD_MS = 10 * MINUTE_MS
 const MAX_HOLD_MS = 24 * HOUR_MS
@@ -177,9 +182,10 @@ export default async (robot: Robot) => {
   }
 
   // reply to photo
-  const notify = async (room: string, text: string, replyTo?: string) => {
+  const notify = async (room: string, text: string, replyTo?: string, controls: string[] = []) => {
     try {
-      await postFiles(robot, room, text, [], { feature: 'social', ...replyTo ? { replyTo } : {} })
+      const sent = await postFiles(robot, room, text, [], { feature: 'social', ...replyTo ? { replyTo } : {}, ...controls.length ? { components: buttonRows(KIND, controls) } : {} })
+      if (controls.length && replyTo) anchors.anchorSent(robot, sent, { kind: KIND, ref: replyTo, room })
     } catch (error) {
       robot.logger.warn(`social: couldn't post in ${room}: ${String(error)}`)
     }
@@ -291,7 +297,7 @@ export default async (robot: Robot) => {
       try { await msg.react?.(DONE) } catch {}
     }
     const failed = errors.length ? `Failed: ${errors.join('; ')}` : ''
-    await notify(rec.channel, [sent.length ? `${SEND} Posted:` : `${SEND} Not posted.`, ...lines, failed].filter(Boolean).join('\n'), rec.message)
+    await notify(rec.channel, [sent.length ? `${SEND} Posted:` : `${SEND} Not posted.`, ...lines, failed].filter(Boolean).join('\n'), rec.message, sent.length ? ['delete'] : [])
   }
 
   const jobs = scheduler<JobData>(robot, 'social', fire)
@@ -372,14 +378,60 @@ export default async (robot: Robot) => {
       if (fitCaption(text, rec.tag, target.limit, target.count).endsWith('…')) notes.push(`Caption cut to ${target.label}'s ${target.limit}.`)
     }
     const when = rule.holdMs ? formatWhen(sendAt, tz, now) : 'in a moment'
-    const head = [`${SEND} To ${listOf(targets.map(labelOf))} ${when}, ${CANCEL} to stop.`, ...notes].join(' ')
+    const head = [`${SEND} To ${listOf(targets.map(labelOf))} ${when}, ${CANCEL} or reply \`cancel\` to stop.`, ...notes].join(' ')
     // preview, cached for the send
     const done = await processPhotos(msg, Math.min(...targets.map(t => available[t]!.maxBytes)), enhance, { cache: true })
     const described = altsFor(msg, done, text, alts)
     const lines = done.map((p, i) => described[i]!.given || !p.photo ? p.line : `${p.line}\n  alt: ${described[i]!.alt}`)
     const files = done.flatMap((p, i) => p.photo ? [{ data: p.photo.data, name: `preview-${i + 1}.jpg` }] : [])
-    await postFiles(robot, msg.channelId, [head, ...lines].join('\n'), files, { feature: 'social', replyTo: msg.id })
+    const shown = await postFiles(robot, msg.channelId, [head, ...lines].join('\n'), files, { feature: 'social', replyTo: msg.id, components: buttonRows(KIND, ['cancel', 'now']) })
+    anchors.anchorSent(robot, shown, { kind: KIND, ref: msg.id, room: msg.channelId })
   }
+
+  type Act = 'cancel' | 'now' | 'delete'
+
+  // from a button or a reply
+  const act = async (message: string, userId: string, what: Act): Promise<{ text: string, refused?: boolean }> => {
+    const rec = getPost(message)
+    if (!rec) return { text: "I've lost track of that post.", refused: true }
+    const msg = await fetchMessage(rec.channel, rec.message).catch(() => undefined)
+    const allowed = [rec.author, rec.by].includes(userId) || (msg !== undefined && await canManageMember(msg as Parameters<typeof canManageMember>[0], userId))
+    if (!allowed) return { text: `${SEND} Poster or channel staff only.`, refused: true }
+    if (rec.status === 'queued' && what !== 'now') return { text: await cancel(rec, false) }
+    if (rec.status === 'queued') {
+      savePost({ ...rec, sendAt: Date.now() })
+      jobs.add({ id: jobId(rec.message), at: Date.now(), tz, data: { message: rec.message } })
+      return { text: `${SEND} Sending now.` }
+    }
+    if (rec.status === 'posted' && what === 'delete') return { text: await retract(rec) }
+    if (rec.status === 'posted') return { text: `${SEND} That one has already gone out. \`delete\` takes it down.`, refused: true }
+    return { text: `${SEND} Nothing is queued or posted for that photo.`, refused: true }
+  }
+
+  const control = (id: Act, label: string, emoji: string, style?: 'danger') => ({
+    id,
+    label,
+    emoji,
+    ...style ? { style } : {},
+    run: async (ctx: { anchor: anchors.Anchor, userId: string, room: string }) => {
+      const done = await act(ctx.anchor.ref, ctx.userId, id)
+      if (done.refused) return done.text
+      await notify(ctx.room, done.text, ctx.anchor.ref)
+      return undefined
+    }
+  })
+
+  defineControls({ kind: KIND, feature: 'social', controls: [control('cancel', 'Cancel', CANCEL), control('now', 'Send now', SEND), control('delete', 'Delete', RETRACT, 'danger')] })
+  installControls(robot)
+  anchors.hearReplies(robot, KIND, /^\s*(cancel|send now|delete)[.!]?\s*$/i)
+
+  // only as a reply to a preview or a posted notice
+  robot.respond(/(cancel|send now|delete)[.!]?$/i, { id: 'social.reply' }, async res => {
+    const replied = anchors.replyAnchor(robot, res, KIND)
+    if (!replied) return
+    const word = required(res.match, 1).toLowerCase()
+    await res.send((await act(replied.ref, res.message.user.id, word === 'send now' ? 'now' : word as Act)).text)
+  })
 
   // one refusal per message
   const refusals = reactionGuard(0)
