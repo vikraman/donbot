@@ -10,6 +10,7 @@ interface FakePost {
   message: DiscordMessage
   content: string[]
   reacted: string[]
+  labels?: string[]
 }
 
 // counts include the bot's own reaction, like discord
@@ -26,7 +27,11 @@ const makeChannel = (reactionCounts: Record<string, number>): { channel: Discord
     react: async (emoji: string) => { post.reacted.push(emoji) }
   } as unknown as DiscordMessage
   const channel = {
-    send: async (content: string) => { post.content.push(content); return post.message },
+    send: async (o: string | { content: string, components?: { components: { label: string }[] }[] }) => {
+      post.content.push(typeof o === 'string' ? o : o.content)
+      post.labels = typeof o === 'string' ? [] : (o.components ?? []).flatMap(r => r.components.map(b => b.label))
+      return post.message
+    },
     messages: { fetch: async () => post.message }
   } as unknown as DiscordChannel
   return { channel, post }
@@ -118,5 +123,28 @@ describe('Poll', () => {
     assert.strictEqual(sent.length, 3)
     await ask('poll close', { user: owner })
     assert.strictEqual(sent[3], 'There is no open poll in this room.')
+  })
+  it('offers buttons and takes results and close as replies to the poll', async () => {
+    const { channel, post } = makeChannel({ '👍': 3, '👎': 1 })
+    const { robot, sent, user } = inChannel(channel)
+    const say = async (text: string, who = user, to: string | null = 'msg-1') => {
+      withMessage(who, { channel, ...to ? { reference: { messageId: to } } : {} })
+      await robot.adapter.say(who, text, 'test-room')
+      await new Promise(resolve => setTimeout(resolve, 30))
+    }
+    await say(`@${robot.name} poll ship it`, user, null)
+    assert.deepStrictEqual(post.labels, ['Results', 'Close'])
+    await say('results')
+    assert.strictEqual(sent[1], '"ship it" — 👍 2 / 👎 0\n(open)')
+    await say('close', member('other', channel))
+    assert.strictEqual(sent[2], 'Only whoever started the poll can close it.')
+    await say('close', user, null)
+    await say('close', user, 'elsewhere')
+    await say('close the door')
+    assert.strictEqual(sent.length, 3)
+    await say('close')
+    assert.match(sent[3]!, /^📊 Poll closed: "ship it" — 👍 2 \/ 👎 0\nWinner: yes/)
+    await say('close')
+    assert.strictEqual(sent[4], 'There is no open poll in this room.')
   })
 })

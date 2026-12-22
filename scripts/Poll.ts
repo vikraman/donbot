@@ -8,6 +8,9 @@
 //   hubot poll results - Shows the tally for the latest poll in this room.
 //   hubot poll close - Closes the latest poll now and posts the results (poll creator or owner).
 //
+// Notes:
+//   The poll has Results and Close buttons; replying `results` or `close` to it does the same.
+//
 
 import type { Robot, Response, DiscordChannel, DiscordMessage } from 'hubot'
 
@@ -20,6 +23,9 @@ import { parseDuration } from './lib/when.ts'
 import { defineFeature } from './lib/features.ts'
 import { isOwner } from './lib/owner.ts'
 import { postToRoom } from './lib/rooms.ts'
+import * as anchors from './lib/anchors.ts'
+import { buttonRows, defineControls, installControls } from './lib/controls.ts'
+import { isOwnerId } from './lib/owner.ts'
 
 defineFeature({ id: 'poll', label: 'Polls', level: 'professional', help: ['hubot poll'] })
 
@@ -43,6 +49,8 @@ const UP = '👍'
 const DOWN = '👎'
 const NUMBERS = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣', '🔟'] as const
 export const MAX_DURATION_MS = 30 * DAY_MS
+
+const KIND = 'poll'
 
 const pollKey = (room: string): string => `poll:${room}`
 
@@ -110,44 +118,59 @@ export default async (robot: Robot) => {
     await close(job.data.room, poll)
   })
 
-  robot.respond(/poll results$/i, { id: 'poll.results' }, async res => {
-    const room = res.message.room
+  // the tally, or why not
+  const results = async (room: string, messageId?: string, res?: Response): Promise<string> => {
     const poll = robot.brain.get<PollState>(pollKey(room))
-    if (!poll) {
-      await res.send('No poll has been run in this room yet.')
-      return
-    }
-
+    if (!poll) return 'No poll has been run in this room yet.'
+    if (messageId && messageId !== poll.messageId) return 'That poll has been replaced by a newer one.'
     const channel = await channelFor(room, res)
-    if (!channel) {
-      await res.send("Can't look up poll results outside Discord.")
-      return
-    }
-
+    if (!channel) return "Can't look up poll results outside Discord."
     const message = await channel.messages.fetch(poll.messageId)
     const counts = await tally(message, poll)
     const status = poll.closed ? 'closed' : poll.closesAt ? `closes in ${formatDuration(poll.closesAt - Date.now(), { round: Math.ceil })}` : 'open'
-    await res.send(`${formatTally(poll, counts)}\n(${status})`)
+    return `${formatTally(poll, counts)}\n(${status})`
+  }
+
+  // closes and posts results, or says why not
+  const closeBy = async (room: string, userId: string, owner: boolean, messageId?: string, res?: Response): Promise<string | undefined> => {
+    const poll = robot.brain.get<PollState>(pollKey(room))
+    if (!poll || poll.closed || (messageId && messageId !== poll.messageId)) return 'There is no open poll in this room.'
+    if (userId !== poll.creatorId && !owner) return 'Only whoever started the poll can close it.'
+    const channel = await channelFor(room, res)
+    if (!channel) return "Can't close polls outside Discord."
+    if (poll.jobId) closer.remove(poll.jobId)
+    await close(room, poll, channel)
+    return undefined
+  }
+
+  defineControls({
+    kind: KIND,
+    feature: 'poll',
+    controls: [
+      { id: 'results', label: 'Results', emoji: '📊', run: ctx => results(ctx.room, ctx.anchor.ref) },
+      { id: 'close', label: 'Close', emoji: '🔒', run: ctx => closeBy(ctx.room, ctx.userId, isOwnerId(ctx.userId), ctx.anchor.ref) }
+    ]
+  })
+  installControls(robot)
+  anchors.hearReplies(robot, KIND, /^\s*(results|close)[.!]?\s*$/i)
+
+  // only as a reply to a poll
+  robot.respond(/(results|close)[.!]?$/i, { id: 'poll.reply' }, async res => {
+    const about = anchors.replyAnchor(robot, res, KIND)
+    if (!about) return
+    const said = required(res.match, 1).toLowerCase() === 'results'
+      ? await results(about.room, about.ref, res)
+      : await closeBy(about.room, res.message.user.id, isOwner(res), about.ref, res)
+    if (said) await res.send(said)
+  })
+
+  robot.respond(/poll results$/i, { id: 'poll.results' }, async res => {
+    await res.send(await results(res.message.room, undefined, res))
   })
 
   robot.respond(/poll close$/i, { id: 'poll.close' }, async res => {
-    const room = res.message.room
-    const poll = robot.brain.get<PollState>(pollKey(room))
-    if (!poll || poll.closed) {
-      await res.send('There is no open poll in this room.')
-      return
-    }
-    if (res.message.user.id !== poll.creatorId && !isOwner(res)) {
-      await res.send('Only whoever started the poll can close it.')
-      return
-    }
-    if (poll.jobId) closer.remove(poll.jobId)
-    const channel = await channelFor(room, res)
-    if (!channel) {
-      await res.send("Can't close polls outside Discord.")
-      return
-    }
-    await close(room, poll, channel)
+    const said = await closeBy(res.message.room, res.message.user.id, isOwner(res), undefined, res)
+    if (said) await res.send(said)
   })
 
   robot.respond(/poll (?!(?:results|close)$)(.+)$/i, { id: 'poll.create' }, async res => {
@@ -194,9 +217,12 @@ export default async (robot: Robot) => {
 
     const poll: PollState = { question, options, messageId: '', creatorId: res.message.user.id }
     const lines = options.map((o, i) => `${NUMBERS[i]} ${o}`)
-    const sent = await channel.send([`📊 ${question}`, ...lines].join('\n'))
+    const rows = buttonRows(KIND)
+    const body = [`📊 ${question}`, ...lines].join('\n')
+    const sent = await channel.send(rows.length ? { content: body, components: rows } as Parameters<DiscordChannel['send']>[0] : body)
     for (const emoji of emojisFor(poll)) await sent.react(emoji)
     poll.messageId = sent.id
+    anchors.anchor(robot, sent.id, { kind: KIND, ref: sent.id, room })
 
     if (durationMs !== undefined) {
       poll.closesAt = Date.now() + durationMs
