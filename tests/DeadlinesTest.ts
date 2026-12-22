@@ -1,9 +1,9 @@
 import { describe, it, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { setupRobot, collect, brainUser } from './helpers/setup.ts'
+import { setupRobot, collect, brainUser, sendReturnsIds } from './helpers/setup.ts'
 import type { TestRobot } from './helpers/setup.ts'
-import { discordMessage, runDueJobs, withMessage } from './helpers/fakes.ts'
+import { discordMessage, fakeClient, runDueJobs, tick, withMessage } from './helpers/fakes.ts'
 
 import { parseDue } from '../scripts/Deadlines.ts'
 import { policyFor } from '../scripts/lib/policy.ts'
@@ -79,7 +79,123 @@ describe('Deadlines', () => {
     // pretend the due time came
     robot.brain.set('schedule:deadline', [{ ...job, data: { ...job!.data, due: Date.now() } }])
     await fire()
-    assert.strictEqual(sent.at(-1), '📌 **HW3** is due now.')
+    assert.strictEqual(sent.at(-1), '📌 **HW3** is due now.\n↩️ Reply `push 2 days` if it needs longer.')
     assert.deepStrictEqual(robot.brain.get('schedule:deadline'), [])
+  })
+
+  interface Stored { id: string, at: number, data: { stage: string, due: number, title: string } }
+  const jobs = () => state.robot.brain.get<Stored[]>('schedule:deadline') ?? []
+
+  // a reply to one of the bot's messages
+  const replier = (robot: TestRobot) => async (id: string, to: string | null, text: string, { staff = false } = {}) => {
+    const user = withMessage(brainUser(robot, id, id), { ...discordMessage('room', id, { manageChannels: staff }), ...to ? { reference: { messageId: to } } : {} })
+    await robot.adapter.say(user, text, 'room')
+    await tick()
+  }
+
+  it('marks a deadline done from a reply to its reminder', async () => {
+    const { robot } = state
+    sendReturnsIds(robot, 'm')
+    await sayer(robot)('u1', 'deadline HW3 due in 3 days', { staff: true })
+    const sent = collect(robot)
+    await runDueJobs(robot, 'deadline')
+    assert.match(sent[0]!, /\n↩️ Reply `done`, or `push 2 days` to move it\.$/)
+    const reply = replier(robot)
+    await reply('u2', 'm-2', 'done')
+    assert.strictEqual(sent[1], 'Only someone who can manage this channel can do that.')
+    await reply('u2', 'm-2', 'nearly there!')
+    await reply('u1', null, 'done')
+    assert.strictEqual(sent.length, 2)
+    assert.strictEqual(jobs().length, 1)
+    // whoever set it, staff or not
+    await reply('u1', 'm-2', 'done')
+    assert.match(sent[2]!, /^✅ \*\*HW3\*\* is done, ahead of /)
+    assert.deepStrictEqual(jobs(), [])
+    await reply('u1', 'm-2', 'done')
+    assert.strictEqual(sent[3], "I've lost track of that deadline.")
+  })
+
+  it('pushes a deadline back, before or after it is due', async () => {
+    const { robot } = state
+    sendReturnsIds(robot, 'm')
+    await sayer(robot)('u1', 'deadline HW3 due in 3 days', { staff: true })
+    const sent = collect(robot)
+    await runDueJobs(robot, 'deadline')
+    const reply = replier(robot)
+    const due = jobs()[0]!.data.due
+    await reply('u3', 'm-2', 'push 2 days', { staff: true })
+    assert.match(sent.at(-1)!, /^📅 \*\*HW3\*\* is now due /)
+    assert.strictEqual(jobs()[0]!.data.due, due + 2 * DAY_MS)
+    assert.strictEqual(jobs()[0]!.data.stage, 'remind')
+    await reply('u3', 'm-2', 'push to 2027-03-01 17:00', { staff: true })
+    assert.strictEqual(jobs()[0]!.data.due, parseDue('2027-03-01 17:00', 'Europe/London'))
+    await reply('u3', 'm-2', 'push whenever', { staff: true })
+    assert.match(sent.at(-1)!, /^I couldn't tell when to move it to/)
+    // after it has passed
+    robot.brain.set('schedule:deadline', [{ ...jobs()[0]!, data: { ...jobs()[0]!.data, stage: 'due', due: Date.now() } }])
+    await runDueJobs(robot, 'deadline')
+    assert.match(sent.at(-1)!, /is due now/)
+    assert.deepStrictEqual(jobs(), [])
+    const id = Object.keys(robot.brain.get<Record<string, unknown>>('anchors')!).at(-1)!
+    await reply('u1', id, 'done')
+    assert.strictEqual(sent.at(-1), '**HW3** has already passed.')
+    await reply('u1', id, 'push 1 week')
+    assert.match(sent.at(-1)!, /^📅 \*\*HW3\*\* is now due /)
+    assert.strictEqual(jobs().length, 1)
+    assert.ok(Math.abs(jobs()[0]!.data.due - Date.now() - 7 * DAY_MS) < 5000)
+  })
+})
+
+describe('Deadline controls', () => {
+  const state = setupRobot('Deadlines.ts', { deferLoad: true })
+
+  interface Out { content: string, components?: { components: { label: string }[] }[], reply?: { messageReference: string } }
+
+  it('moves and finishes deadlines from the buttons, for staff or the setter', async () => {
+    const outs: Out[] = []
+    const edits: Out[] = []
+    const perms = (yes: boolean) => ({ has: (flag: string) => flag === 'ManageChannels' && yes })
+    const message = {
+      guildId: 'g1',
+      guild: { members: { fetch: async (id: string) => ({ id, permissions: perms(false) }) } },
+      channel: { permissionsFor: (member: { id: string }) => perms(member.id === 'staff') }
+    }
+    const room = {
+      send: async (o: Out | string) => { outs.push(typeof o === 'string' ? { content: o } : o); return { id: `c-${outs.length}` } },
+      messages: { fetch: async () => message, edit: async (_id: string, o: Out) => { edits.push(o) } }
+    }
+    const client = await fakeClient(state, { channels: { cache: new Map<string, unknown>([['room', room]]) } })
+    const { robot } = state
+    policyFor(robot).update(d => { d.guilds.g1 = { mode: 'professional', on: [], off: [] } })
+    await sayer(robot)('u1', 'deadline HW3 due in 3 days', { staff: true })
+    await runDueJobs(robot, 'deadline')
+    const at = outs.findIndex(o => o.content.startsWith('⏰ Reminder'))
+    assert.deepStrictEqual(outs[at]!.components![0]!.components.map(b => b.label), ['Done', '+1 day', '+1 week'])
+    const press = async (id: string, by: string) => {
+      const said: string[] = []
+      client.emit('interactionCreate', {
+        customId: `ctl|deadline|${id}`,
+        user: { id: by },
+        message: { id: `c-${at + 1}` },
+        isButton: () => true,
+        isModalSubmit: () => false,
+        reply: async (o: { content: string }) => { said.push(o.content) },
+        deferReply: async () => {},
+        editReply: async (o: { content: string }) => { said.push(o.content) },
+        deleteReply: async () => {}
+      })
+      await tick()
+      return said
+    }
+    const due = robot.brain.get<{ data: { due: number } }[]>('schedule:deadline')![0]!.data.due
+    assert.deepStrictEqual(await press('week', 'stranger'), ['Only someone who can manage this channel can do that.'])
+    assert.deepStrictEqual(await press('week', 'staff'), [])
+    assert.strictEqual(robot.brain.get<{ data: { due: number } }[]>('schedule:deadline')![0]!.data.due, due + 7 * DAY_MS)
+    assert.match(outs.at(-1)!.content, /^📅 \*\*HW3\*\* is now due /)
+    assert.strictEqual(outs.at(-1)!.reply!.messageReference, `c-${at + 1}`)
+    assert.match(edits[0]!.content, /^📅 \*\*HW3\*\* moved to /)
+    assert.deepStrictEqual(await press('done', 'u1'), [])
+    assert.deepStrictEqual(robot.brain.get('schedule:deadline'), [])
+    assert.strictEqual(edits.at(-1)!.content, '✅ **HW3** is done.')
   })
 })

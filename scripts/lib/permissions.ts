@@ -1,6 +1,7 @@
-import type { Response } from 'hubot'
+import type { Response, Robot } from 'hubot'
 
 import { isOwner, isOwnerId } from './owner.ts'
+import { channelOf } from './rooms.ts'
 import { isWebRoom } from './web.ts'
 
 // who may change settings
@@ -66,6 +67,21 @@ export const canManageMember = async (message: MemberMessage, userId: string, sc
   try {
     const member = await message.guild?.members?.fetch?.(userId)
     return Boolean(member) && memberMay(member!, message.channel, scope)
+  } catch {
+    return false
+  }
+}
+
+interface Fetching {
+  messages?: { fetch?: (id: string) => Promise<MemberMessage> }
+}
+
+// for buttons: staff of the channel a message is in
+export const canManageRoom = async (robot: Robot, room: string, messageId: string, userId: string, scope: ManageScope = 'channel'): Promise<boolean> => {
+  if (isOwnerId(userId)) return true
+  try {
+    const message = await (await channelOf<Fetching>(robot, room))?.messages?.fetch?.(messageId)
+    return Boolean(message) && await canManageMember(message!, userId, scope)
   } catch {
     return false
   }
