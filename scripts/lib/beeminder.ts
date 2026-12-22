@@ -22,6 +22,8 @@ export interface Goal {
   gunits_singular?: string
   hhmmformat?: boolean
   secret?: boolean
+  // automatic data source, if any
+  autodata?: string | null
   won?: boolean
   lost?: boolean
   frozen?: boolean
@@ -55,6 +57,8 @@ export interface BeeClient {
   me: () => Promise<BeeResponse<Me>>
   goals: (user: string) => Promise<BeeResponse<Goal[]>>
   datapoints: (user: string, slug: string, count: number) => Promise<BeeResponse<Datapoint[]>>
+  // requestid makes a retry harmless
+  add: (user: string, slug: string, value: number, comment: string, requestid: string) => Promise<BeeResponse<Datapoint>>
 }
 
 export const beeminderClient = (token: string): BeeClient => {
@@ -63,11 +67,25 @@ export const beeminderClient = (token: string): BeeClient => {
     const res = await fetch(`${API}${path}?${params}`, { headers: { 'User-Agent': 'donbot' } })
     return { status: res.status, body: res.status === 200 ? await res.json() as T : undefined }
   }
+  // token in the body, not the url
+  const post = async <T>(path: string, form: Record<string, string>): Promise<BeeResponse<T>> => {
+    const res = await fetch(`${API}${path}`, { method: 'POST', headers: { 'User-Agent': 'donbot', 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ ...form, auth_token: token }).toString() })
+    return { status: res.status, body: res.status === 200 ? await res.json() as T : undefined }
+  }
   return {
+    add: (user, slug, value, comment, requestid) => post<Datapoint>(`/users/${encodeURIComponent(user)}/goals/${encodeURIComponent(slug)}/datapoints.json`, { value: String(value), comment, requestid }),
     me: () => get<Me>('/users/me.json'),
     goals: user => get<Goal[]>(`/users/${encodeURIComponent(user)}/goals.json`),
     datapoints: (user, slug, count) => get<Datapoint[]>(`/users/${encodeURIComponent(user)}/goals/${encodeURIComponent(slug)}/datapoints.json`, { sort: 'timestamp', count: String(count) })
   }
+}
+
+// "3", "-1.5", "1:30" as hours
+export const parseAmount = (text: string): number | undefined => {
+  const t = text.trim()
+  const clock = t.match(/^(\d+):([0-5]\d)$/)
+  if (clock) return Number(clock[1]) + Number(clock[2]) / 60
+  return /^-?\d+(?:\.\d+)?$/.test(t) ? Number(t) : undefined
 }
 
 export const TOKEN_RE = /^[\w-]{8,64}$/

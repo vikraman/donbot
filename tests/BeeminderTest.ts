@@ -4,19 +4,20 @@ import assert from 'node:assert/strict'
 import type { User } from 'hubot'
 
 import {
-  colorOf, dueZenoStep, isQuiet, nextPollAt, openToken, parseQuiet, quietEnd, sealToken, turnsRedAt, unitsFor, zenoTimes
+  colorOf, dueZenoStep, parseAmount, isQuiet, nextPollAt, openToken, parseQuiet, quietEnd, sealToken, turnsRedAt, unitsFor, zenoTimes
 } from '../scripts/lib/beeminder.ts'
 import type { Datapoint, Goal } from '../scripts/lib/beeminder.ts'
 import { setRandomSource } from '../scripts/lib/random.ts'
 import { HOUR_MS, MINUTE_MS } from '../scripts/lib/time.ts'
-import { setupRobot, brainUser, collectRooms } from './helpers/setup.ts'
-import { clock, runDueJobs, tick, withEnv, withMessage } from './helpers/fakes.ts'
+import { setupRobot, brainUser, collectRooms, sendReturnsIds } from './helpers/setup.ts'
+import { clock, fakeClient, runDueJobs, tick, withEnv, withMessage } from './helpers/fakes.ts'
 import { fc, zone } from './helpers/arb.ts'
 import type { TestRobot } from './helpers/setup.ts'
 
 const ENV = ['BEEMINDER_TOKEN_KEY', 'BEEMINDER_MAX_POLL_HOURS', 'BEEMINDER_ZENO_START_HOURS', 'BEEMINDER_QUIET_HOURS']
 const KEY = Buffer.alloc(32, 7).toString('base64')
 const TOKEN = 'abcDEF123_tok'
+const HINT = '\n↩️ Reply with a number to log it.'
 const NOW = Date.parse('2026-11-17T12:00:00Z')
 // 11:59pm london today
 const TONIGHT = Date.parse('2026-11-17T23:59:00Z')
@@ -33,14 +34,23 @@ interface Fake {
   datapoints: Datapoint[]
   status: number
   calls: string[]
+  // posted datapoints
+  added: Record<string, string>[]
 }
 
 // fake beeminder api; one account, ada
 const fakeBeeminder = (): Fake => {
-  const fake: Fake = { goals: [], datapoints: [], status: 200, calls: [] }
-  mock.method(global, 'fetch', async (url: string) => {
+  const fake: Fake = { goals: [], datapoints: [], status: 200, calls: [], added: [] }
+  mock.method(global, 'fetch', async (url: string, init?: { method?: string, body?: string }) => {
     const u = new URL(url)
     fake.calls.push(u.pathname + u.search)
+    if (init?.method === 'POST') {
+      const form = Object.fromEntries(new URLSearchParams(init.body))
+      if (form.auth_token !== TOKEN || fake.status === 401) return new Response('{"errors":{}}', { status: 401 })
+      if (fake.status !== 200) return new Response('{}', { status: fake.status })
+      fake.added.push({ path: u.pathname, ...form })
+      return Response.json({ value: Number(form.value), timestamp: 0 })
+    }
     if (u.searchParams.get('auth_token') !== TOKEN || fake.status === 401) return new Response('{"errors":{}}', { status: 401 })
     if (fake.status !== 200) return new Response('{}', { status: fake.status })
     if (u.pathname === '/api/v1/users/me.json') return Response.json({ username: 'ada', timezone: 'Europe/London' })
@@ -134,6 +144,10 @@ describe('beeminder lib', () => {
     assert.strictEqual(colorOf(goal('a', { roadstatuscolor: undefined, safebuf: 0 })), 'red')
     assert.strictEqual(colorOf(goal('a', { roadstatuscolor: undefined, safebuf: 1 })), 'orange')
     assert.strictEqual(colorOf(goal('a', { roadstatuscolor: undefined, safebuf: 9 })), 'gray')
+  })
+
+  it('reads amounts, clocks as hours', () => {
+    assert.deepStrictEqual(['3', '-1.5', '1:30', ' 0:45 ', 'lots', '1:75', '3 x'].map(parseAmount), [3, -1.5, 1.5, 0.75, undefined, undefined, undefined])
   })
 
   it('seals tokens so only the key opens them', async () => {
@@ -394,7 +408,87 @@ describe('Beeminder', () => {
       await subscribe()
       fake.goals = [redGoal('pushups')]
       await pollNow(robot)
-      assert.deepStrictEqual(sent, [{ room: 'general', text: '🐝 <@1001>, *pushups* is a beemergency: +3 pushups by today at 11:59pm.' }])
+      assert.deepStrictEqual(sent, [{ room: 'general', text: '🐝 <@1001>, *pushups* is a beemergency: +3 pushups by today at 11:59pm.' + HINT }])
+    })
+
+    // go red with message ids, then say things as replies
+    const alerted = async (extra: Partial<Goal> = {}) => {
+      const { robot } = state
+      sendReturnsIds(robot, 'm')
+      fake.goals = [goal('pushups', { losedate: TONIGHT / 1000, safebuf: 1, roadstatuscolor: 'orange', ...extra })]
+      await subscribe()
+      fake.goals = [redGoal('pushups', extra)]
+      await pollNow(robot)
+      const id = Object.keys(robot.brain.get<Record<string, unknown>>('anchors') ?? {}).at(-1) ?? null
+      const reply = async (text: string, { user = ada, to = id }: { user?: User, to?: string | null } = {}) => {
+        withMessage(user, { guildId: 'g1', ...to ? { reference: { messageId: to } } : {} })
+        await robot.adapter.say(user, text, 'general')
+        await tick(20)
+      }
+      return { reply }
+    }
+
+    it('logs a number replied to an alert, with a comment', async () => {
+      const { reply } = await alerted()
+      await reply('3')
+      await reply('1:30 on the stairs')
+      assert.deepStrictEqual(sent.slice(1).map(s => s.text), ['🐝 Logged 3 on *pushups*.', '🐝 Logged 1:30 on *pushups*.'])
+      assert.deepStrictEqual(fake.added.map(d => [d.path, d.value, d.comment]), [
+        ['/api/v1/users/ada/goals/pushups/datapoints.json', '3', 'via donbot'],
+        ['/api/v1/users/ada/goals/pushups/datapoints.json', '1.5', 'on the stairs']
+      ])
+      assert.ok(fake.added.every(d => d.requestid))
+      // never in the url
+      assert.ok(fake.calls.every(c => !c.includes('datapoints.json?') || !c.includes('value')))
+      // polls again soon for the rescue
+      assert.ok(jobs(state.robot)[0]!.at <= NOW + 15_000)
+    })
+
+    it('only takes data from the owner, as a reply to an alert', async () => {
+      const { reply } = await alerted()
+      await reply('3', { user: brainUser(state.robot, '1002', 'bob') })
+      assert.strictEqual(sent.at(-1)!.text, '🐝 Only its owner can log data on that goal.')
+      const before = sent.length
+      await reply('3', { to: null })
+      await reply('3', { to: 'elsewhere' })
+      await reply('nice work')
+      assert.strictEqual(sent.length, before)
+      assert.deepStrictEqual(fake.added, [])
+    })
+
+    it('says so when beeminder refuses the data', async () => {
+      const { reply } = await alerted()
+      fake.status = 500
+      await reply('3')
+      assert.strictEqual(sent.at(-1)!.text, "🐝 Beeminder didn't take that (HTTP 500). Nothing was logged.")
+    })
+
+    it('takes no data for goals with an automatic source', async () => {
+      const { reply } = await alerted({ autodata: 'gmailzero' })
+      assert.strictEqual(sent[0]!.text, '🐝 <@1001>, *pushups* is a beemergency: +3 pushups by today at 11:59pm.')
+      await reply('3')
+      assert.strictEqual(sent.length, 1)
+      channel(ada)
+      await say(state.robot, ada, 'bee log pushups 3', 'general')
+      assert.strictEqual(sent.at(-1)!.text, "🐝 *pushups* gets its data from gmailzero, so there's nothing to log by hand.")
+      assert.deepStrictEqual(fake.added, [])
+    })
+
+    it('logs by command', async () => {
+      fake.goals = [goal('reading')]
+      await link()
+      channel(ada)
+      await say(state.robot, ada, 'bee log reading 20 chapter two', 'general')
+      await say(state.robot, ada, 'bee log reading lots', 'general')
+      await say(state.robot, ada, 'bee log nothing 1', 'general')
+      await say(state.robot, ada, 'bee log reading', 'general')
+      assert.deepStrictEqual(sent.map(s => s.text), [
+        '🐝 Logged 20 on *reading*.',
+        '🐝 I need a number, like `3` or `1:30`.',
+        '🐝 No goal called nothing. `bee goals` lists yours.',
+        '🐝 Say which goal and how much, like `bee log pushups 20`.'
+      ])
+      assert.deepStrictEqual(fake.added.map(d => [d.value, d.comment]), [['20', 'chapter two']])
     })
 
     it('counts down with zeno alerts, once per step, collapsing missed ones', async () => {
@@ -433,7 +527,7 @@ describe('Beeminder', () => {
       setNow(TONIGHT + 2 * MINUTE_MS)
       fake.goals = [redGoal('pushups', { losedate: tomorrow })]
       await pollNow(robot)
-      assert.deepStrictEqual(sent.map(s => s.text), ['🐝 <@1001>, *pushups* is a beemergency: +3 pushups by today at 11:59pm.'])
+      assert.deepStrictEqual(sent.map(s => s.text), ['🐝 <@1001>, *pushups* is a beemergency: +3 pushups by today at 11:59pm.' + HINT])
     })
 
     it('holds a goal that turns red overnight until morning', async () => {
@@ -454,7 +548,7 @@ describe('Beeminder', () => {
       assert.strictEqual(jobs(robot)[0]!.at, eight)
       setNow(eight)
       await pollNow(robot)
-      assert.deepStrictEqual(sent.map(s => s.text), ['🐝 <@1001>, *pushups* is a beemergency: +3 pushups by today at 11:59pm.'])
+      assert.deepStrictEqual(sent.map(s => s.text), ['🐝 <@1001>, *pushups* is a beemergency: +3 pushups by today at 11:59pm.' + HINT])
     })
 
     it('still alerts overnight when the deadline is close, like a 3am goal', async () => {
@@ -584,5 +678,65 @@ describe('Beeminder', () => {
       await subscribe()
       assert.strictEqual(jobs(robot)[0]!.at, NOW + 3 * HOUR_MS)
     })
+  })
+})
+
+describe('Beeminder controls', () => {
+  const state = setupRobot('Beeminder.ts', { envVars: ENV, deferLoad: true })
+
+  interface Out { content: string, components?: { components: { label: string }[] }[], allowedMentions?: { users?: string[] } }
+
+  it('offers a log form on red alerts, not on countdown steps', async () => {
+    process.env.BEEMINDER_TOKEN_KEY = KEY
+    delete process.env.BEEMINDER_QUIET_HOURS
+    const now = clock(NOW)
+    setRandomSource(() => 0)
+    const fake = fakeBeeminder()
+    const outs: Out[] = []
+    const room = { send: async (o: Out | string) => { outs.push(typeof o === 'string' ? { content: o } : o); return { id: `c-${outs.length}` } } }
+    const client = await fakeClient(state, { channels: { cache: new Map<string, unknown>([['general', room], ['dm-ada', room]]) } })
+    const { robot } = state
+    const ada = brainUser(robot, '1001', 'ada')
+    fake.goals = [goal('pushups', { losedate: TONIGHT / 1000, safebuf: 1, roadstatuscolor: 'orange' })]
+    dm(ada)
+    await say(robot, ada, `bee link ${TOKEN}`, 'dm-ada')
+    channel(ada)
+    await say(robot, ada, 'bee subscribe', 'general')
+    await tick(30)
+    fake.goals = [redGoal('pushups')]
+    await pollNow(robot)
+    const red = outs.at(-1)!
+    assert.match(red.content, /beemergency/)
+    assert.deepStrictEqual(red.components![0]!.components.map(b => b.label), ['Log data'])
+    assert.deepStrictEqual(red.allowedMentions!.users, ['1001'])
+    // countdown steps go out as plain text
+    const plain = collectRooms(robot)
+    now.set(TONIGHT - 3 * HOUR_MS)
+    await pollNow(robot)
+    assert.match(plain.at(-1)!.text, /derails in .*\n↩️ Reply with a number to log it\.$/)
+    assert.strictEqual(outs.at(-1), red)
+
+    const click = async (userId: string, values?: Record<string, string>) => {
+      const got: { modal?: { title: string }, said: string[] } = { said: [] }
+      client.emit('interactionCreate', {
+        customId: `ctl|bee|log${values ? `|c-${outs.indexOf(red) + 1}` : ''}`,
+        user: { id: userId },
+        message: values ? null : { id: `c-${outs.indexOf(red) + 1}` },
+        isButton: () => !values,
+        isModalSubmit: () => Boolean(values),
+        fields: { getTextInputValue: (id: string) => values?.[id] ?? '' },
+        showModal: async (modal: { title: string }) => { got.modal = modal },
+        reply: async (o: { content: string }) => { got.said.push(o.content) },
+        deferReply: async () => {},
+        editReply: async (o: { content: string }) => { got.said.push(o.content) },
+        deleteReply: async () => {}
+      })
+      await tick(20)
+      return got
+    }
+    assert.strictEqual((await click('1001')).modal!.title, 'Log data on pushups')
+    assert.deepStrictEqual((await click('1002', { value: '3' })).said, ['🐝 Only its owner can log data on that goal.'])
+    assert.deepStrictEqual((await click('1001', { value: '3', comment: 'done' })).said, ['🐝 Logged 3 on *pushups*.'])
+    assert.deepStrictEqual(fake.added.map(d => [d.value, d.comment]), [['3', 'done']])
   })
 })

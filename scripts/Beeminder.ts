@@ -1,7 +1,8 @@
 // Description:
 //   A Beeminder client: shows linked members' goals by color and posts alerts to subscribed channels.
 //   Polls each member when something can change (a goal turning red, zeno alerts that halve their
-//   gap as a deadline nears, a derail), at least every couple of hours. Read-only.
+//   gap as a deadline nears, a derail), at least every couple of hours. Logs data only when you ask, and never on goals with
+//   an automatic data source.
 //
 // Commands:
 //   hubot bee link <token> - (DM only) Links your Beeminder account with your personal auth token from https://www.beeminder.com/api/v1/auth_token.json. Stored encrypted.
@@ -9,6 +10,7 @@
 //   hubot bee [goals] [red|orange|blue|green|gray] - Lists your goals, most urgent first. Secret goals only show in DMs.
 //   hubot bee goals for <user> - Lists someone else's public goals.
 //   hubot bee <goal> - Shows one of your goals.
+//   hubot bee log <goal> <value> [comment] - Adds a datapoint, e.g. bee log pushups 20. Replying to an alert with just the value does the same.
 //   hubot bee subscribe [goal ...] - Posts alerts for your goals here: turning red, deadline countdown, rescues and derails. Defaults to all public goals.
 //   hubot bee unsubscribe [goal ...] - Stops some or all of your alerts here.
 //   hubot bee subscriptions - Lists whose Beeminder alerts post here.
@@ -28,7 +30,7 @@ import type { Robot, Response } from 'hubot'
 import {
   beeminderClient, byUrgency, canSeal, COLOR_EMOJI, colorOf, COLORS, createdMs, DERAIL_CHECK_MS, DERAIL_COMMENT,
   DERAIL_WAIT_MS, dueZenoStep, goalUrl, isQuiet, loseMs, needText, nextPollAt, openToken, parseQuiet, quietEnd,
-  sealToken, timeLeft, TOKEN_RE, touchedMs, ZENO_FLOOR_MS
+  parseAmount, sealToken, timeLeft, TOKEN_RE, touchedMs, ZENO_FLOOR_MS
 } from './lib/beeminder.ts'
 import type { Color, DerailEntry, Goal } from './lib/beeminder.ts'
 import { entriesWithPrefix } from './lib/brainScan.ts'
@@ -36,7 +38,10 @@ import { eventsSince, logEvent } from './lib/eventLog.ts'
 import { defineLines } from './lib/lines.ts'
 import { required } from './lib/match.ts'
 import { mentionFor } from './lib/mention.ts'
-import { postToRoom } from './lib/rooms.ts'
+import { postFiles, postToRoom } from './lib/rooms.ts'
+import * as anchors from './lib/anchors.ts'
+import { buttonRows, defineControls, installControls } from './lib/controls.ts'
+import { randomId } from './lib/random.ts'
 import { scheduler } from './lib/schedule.ts'
 import { canonicalTz, DAY_MS, HOUR_MS, MINUTE_MS } from './lib/time.ts'
 import { defaultTz, tzNote } from './lib/timezone.ts'
@@ -51,7 +56,11 @@ const TZ_PREFIX = 'bee:tz:'
 const DM_PREFIX = 'bee:dm:'
 const SNAP_PREFIX = 'bee:snap:'
 const SUBS_KEY = 'bee:subs'
-const RESERVED = new Set(['link', 'unlink', 'goals', 'subscribe', 'unsubscribe', 'subscriptions', 'help'])
+const KIND = 'bee'
+const HINT = '↩️ Reply with a number to log it.'
+// poll again this soon after logging
+const AFTER_LOG_MS = 15_000
+const RESERVED = new Set(['log', 'link', 'unlink', 'goals', 'subscribe', 'unsubscribe', 'subscriptions', 'help'])
 const ERROR_RETRY_MS = 5 * MINUTE_MS
 const TZ_REFRESH_MS = DAY_MS
 const MAX_LISTED = 25
@@ -253,6 +262,8 @@ export default async (robot: Robot) => {
       const vars = { who: name, goal: goal.slug, need: needText(goal, tz, now), left: timeLeft(goal, now), days: days(goal.safebuf) }
       const opts = { tz }
       let text: string | undefined
+      // red and countdown alerts take data
+      let urgent: 'red' | 'zeno' | 'last' | undefined
       const deadline = prev.derailFor ?? (prev.losedate <= now ? prev.losedate : undefined)
       const touched = touchedMs(goal)
       // data that landed between the last look and the deadline
@@ -280,13 +291,24 @@ export default async (robot: Robot) => {
           held = true
         } else {
           text = red({ ...vars, who }, opts)
+          urgent = 'red'
         }
       } else if ((prev.color === 'red' || prev.color === 'orange') && goal.safebuf > prev.safebuf) {
         text = progress(vars, opts)
       } else if (step >= 0 && (prev.zenoFor !== lose || step > (prev.zenoStep ?? -1))) {
-        text = (lose - now <= 30 * MINUTE_MS ? zenoLast : zeno)({ ...vars, who }, opts)
+        urgent = lose - now <= 30 * MINUTE_MS ? 'last' : 'zeno'
+        text = (urgent === 'last' ? zenoLast : zeno)({ ...vars, who }, opts)
       }
-      if (text) for (const room of rooms) await postToRoom(robot, room, `🐝 ${text}`, 'beeminder')
+      if (!text) continue
+      for (const room of rooms) {
+        if (!urgent || goal.autodata) {
+          await postToRoom(robot, room, `🐝 ${text}`, 'beeminder')
+          continue
+        }
+        // countdown steps skip the button
+        const sent = await postFiles(robot, room, `🐝 ${text}\n${HINT}`, [], { feature: 'beeminder', pings: [userId], components: urgent === 'zeno' ? [] : buttonRows(KIND) })
+        anchors.anchorSent(robot, sent, { kind: KIND, ref: `${userId}:${goal.slug}`, room })
+      }
     }
     robot.brain.set(`${SNAP_PREFIX}${userId}`, snaps)
     const next = nextPollAt(watched, now, tz, { maxMs: maxMs(), zenoStartMs: zenoStartMs() })
@@ -294,6 +316,71 @@ export default async (robot: Robot) => {
     const soon = Math.min(next, pending ? now + DERAIL_CHECK_MS : Infinity, held && wakeAt !== undefined ? wakeAt : Infinity)
     schedule(userId, soon)
     robot.emit('market:check', 'bee')
+  }
+
+  // a datapoint on your own goal
+  const logData = async (userId: string, slug: string, amount: string, comment: string, by: string): Promise<string> => {
+    if (by !== userId) return '🐝 Only its owner can log data on that goal.'
+    const value = parseAmount(amount)
+    if (value === undefined) return '🐝 I need a number, like `3` or `1:30`.'
+    const client = clientFor(userId)
+    const username = usernameOf(userId)
+    if (!client || !username) return '🐝 You haven\'t linked Beeminder. DM me `bee link <token>`.'
+    const reply = await client.add(username, slug, value, comment.trim() || 'via donbot', randomId())
+    if (reply.status === 401) return '🐝 Beeminder rejected the stored token. Relink with `bee link <token>` in a DM.'
+    if (!reply.body) return `🐝 Beeminder didn't take that (HTTP ${reply.status}). Nothing was logged.`
+    if (subscribedSomewhere(userId)) schedule(userId, Date.now() + AFTER_LOG_MS)
+    return `🐝 Logged ${amount.trim()} on *${slug}*.`
+  }
+
+  const refOf = (ref: string): [string, string] => {
+    const at = ref.indexOf(':')
+    return [ref.slice(0, at), ref.slice(at + 1)]
+  }
+
+  defineControls({
+    kind: KIND,
+    feature: 'beeminder',
+    controls: [{
+      id: 'log',
+      label: 'Log data',
+      emoji: '🐝',
+      style: 'primary',
+      form: anchor => ({
+        title: `Log data on ${refOf(anchor.ref)[1]}`,
+        fields: [{ id: 'value', label: 'Value', placeholder: '3 or 1:30', required: true }, { id: 'comment', label: 'Comment (optional)' }]
+      }),
+      run: ctx => logData(...refOf(ctx.anchor.ref), ctx.values.value ?? '', ctx.values.comment ?? '', ctx.userId)
+    }]
+  })
+  installControls(robot)
+  anchors.hearReplies(robot, KIND, /^\s*-?\d/)
+
+  // only as a reply to an alert
+  robot.respond(/(-?\d+(?:\.\d+)?|\d+:\d\d)(?:\s+(.+))?$/, { id: 'beeminder.reply' }, async res => {
+    const replied = anchors.replyAnchor(robot, res, KIND)
+    if (!replied) return
+    await res.send(await logData(...refOf(replied.ref), required(res.match, 1), res.match[2] ?? '', res.message.user.id))
+  })
+
+  const logCommand = async (res: Response, slug: string | undefined, amount: string | undefined, comment: string) => {
+    if (!slug || !amount) {
+      await res.send('🐝 Say which goal and how much, like `bee log pushups 20`.')
+      return
+    }
+    const userId = res.message.user.id
+    const goals = await fetchGoals(res, userId)
+    if (!goals) return
+    const goal = goals.find(g => g.slug.toLowerCase() === slug.toLowerCase())
+    if (!goal) {
+      await res.send(`🐝 No goal called ${slug}. \`bee goals\` lists yours.`)
+      return
+    }
+    if (goal.autodata) {
+      await res.send(`🐝 *${goal.slug}* gets its data from ${goal.autodata}, so there's nothing to log by hand.`)
+      return
+    }
+    await res.send(await logData(userId, goal.slug, amount, comment, userId))
   }
 
   const goalLine = (goal: Goal, tz: string): string =>
@@ -454,7 +541,9 @@ export default async (robot: Robot) => {
     const [cmd = '', ...rest] = args.split(/\s+/).filter(Boolean)
     const word = cmd.toLowerCase()
     const color = (COLORS as readonly string[]).includes(word) ? word as Color : undefined
-    if (word === 'link') {
+    if (word === 'log') {
+      await logCommand(res, rest[0], rest[1], rest.slice(2).join(' '))
+    } else if (word === 'link') {
       await link(res, rest[0] ?? '')
     } else if (word === 'unlink') {
       const had = usernameOf(res.message.user.id)
@@ -479,7 +568,7 @@ export default async (robot: Robot) => {
     } else if (rest.length === 0 && /^[\w-]+$/.test(cmd) && !RESERVED.has(word)) {
       await showGoal(res, cmd)
     } else {
-      await res.send('🐝 Try `bee goals`, `bee <goal>`, `bee subscribe` or `bee link <token>` (in a DM).')
+      await res.send('🐝 Try `bee goals`, `bee <goal>`, `bee log <goal> <value>`, `bee subscribe` or `bee link <token>` (in a DM).')
     }
   })
 }
