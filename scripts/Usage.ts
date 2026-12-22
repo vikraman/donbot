@@ -7,7 +7,7 @@
 
 import type { Robot } from 'hubot'
 
-import { defineFeature, listenerId } from './lib/features.ts'
+import { defineFeature, featureFor, listenerId } from './lib/features.ts'
 import { OWNER_ONLY, isOwner } from './lib/owner.ts'
 import { DAY_MS } from './lib/time.ts'
 import { count, monthOf, usageFor } from './lib/usage.ts'
@@ -20,7 +20,8 @@ export default async (robot: Robot) => {
   robot.listenerMiddleware(async ({ listener }) => {
     try {
       const id = listenerId(listener)
-      if (id) count(robot, id)
+      // not the ones that read every message
+      if (id && !featureFor(id)?.passive) count(robot, id)
     } catch {}
     return true
   })
