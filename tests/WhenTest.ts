@@ -108,3 +108,54 @@ describe('parseDuration', () => {
     assert.strictEqual(parseDuration('2 months'), undefined)
   })
 })
+
+describe('past times', () => {
+  const was = (text: string, opts = {}): number | undefined => parseWhen(text, 'UTC', NOW, { past: true, ...opts })?.at
+  it('reads how long ago', () => {
+    assert.strictEqual(was('2h ago'), NOW - 2 * HOUR_MS)
+    assert.strictEqual(was('half an hour ago'), NOW - 30 * MINUTE_MS)
+    assert.strictEqual(was('3 days ago'), NOW - 3 * DAY_MS)
+    assert.strictEqual(was('3 days ago at 9pm'), utc(13, 21))
+    assert.strictEqual(was('2 months ago'), Date.UTC(2026, 8, 16, 10, 0))
+    assert.strictEqual(was('now'), NOW)
+    assert.strictEqual(was('just now'), NOW)
+  })
+  it('reads days already gone', () => {
+    assert.strictEqual(was('yesterday'), utc(15, 9))
+    assert.strictEqual(was('yesterday', { defaultClock: { hour: 12, minute: 0 } }), utc(15, 12))
+    assert.strictEqual(was('yesterday evening'), utc(15, 18))
+    assert.strictEqual(was('last night'), utc(15, 21))
+    assert.strictEqual(was('the day before yesterday at 22:30'), utc(14, 22, 30))
+    assert.strictEqual(was('this morning'), utc(16, 9))
+    assert.strictEqual(was('last friday'), utc(13, 9))
+    assert.strictEqual(was('on fri at 8pm'), utc(13, 20))
+    assert.strictEqual(was('friday'), utc(13, 9))
+    // today counts once its clock has passed
+    assert.strictEqual(was('monday at 8am'), utc(16, 8))
+    assert.strictEqual(was('monday at 8pm'), utc(9, 20))
+    assert.strictEqual(was('last monday at 8am'), utc(9, 8))
+  })
+  it('takes a clock or date to be the last one', () => {
+    assert.strictEqual(was('at 9am'), utc(16, 9))
+    assert.strictEqual(was('at 9pm'), utc(15, 21))
+    assert.strictEqual(was('nov 3 at 9pm'), utc(3, 21))
+    assert.strictEqual(was('on dec 24'), Date.UTC(2025, 11, 24, 9))
+    assert.strictEqual(was('2026-10-31'), utc(31, 9, 0, 10))
+    assert.strictEqual(was('the 20th'), utc(20, 9, 0, 10))
+  })
+  it('turns away the future, repeats and anything too old', () => {
+    for (const text of ['tomorrow', 'in 2 hours', 'next friday', 'every day at 9', '2027-01-05', 'feb 30', '3 years ago', 'tonight', '5']) {
+      assert.strictEqual(was(text), undefined, text)
+    }
+  })
+  it('leaves words about the past out of future times', () => {
+    for (const text of ['yesterday', '2h ago', 'last friday', 'last night', 'now', 'just now']) assert.strictEqual(at(text), undefined, text)
+    assert.strictEqual(findWhen('call bob now', 'UTC', NOW), undefined)
+    assert.strictEqual(findWhen('finish what I started yesterday at 3pm', 'UTC', NOW)?.rest, 'finish what I started yesterday')
+  })
+  it('finds a past time at the end of a sentence', () => {
+    const found = findWhen('100ug lsd oral 3 days ago at 9pm', 'UTC', NOW, { past: true })
+    assert.deepStrictEqual(found && [found.rest, found.phrase, found.when.at], ['100ug lsd oral', '3 days ago at 9pm', utc(13, 21)])
+    assert.strictEqual(findWhen('100ug lsd', 'UTC', NOW, { past: true }), undefined)
+  })
+})

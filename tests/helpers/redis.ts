@@ -27,4 +27,5 @@ export const useTestRedis = (name: string) => {
   process.env.REDIS_URL = TEST_REDIS_URL
   process.env.AGDA_REDIS_PREFIX = `agdatest-${name}-${process.pid}`
   process.env.JOURNAL_REDIS_PREFIX = `journaltest-${name}-${process.pid}`
+  process.env.DOSE_REDIS_PREFIX = `dosetest-${name}-${process.pid}`
 }

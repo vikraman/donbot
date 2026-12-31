@@ -6,6 +6,8 @@ import type { Clock, Repeat, When } from './time.ts'
 export interface WhenOptions {
   // clock for a bare day, e.g. "tomorrow"
   defaultClock?: Clock
+  // times already gone: "2h ago", "yesterday", "last friday", "dec 24"
+  past?: boolean
 }
 
 const MORNING = { hour: 9, minute: 0 }
@@ -58,7 +60,7 @@ export const tokenize = (text: string): Token[] => {
 
 type DaySpec =
   | { kind: 'offset', days: number }
-  | { kind: 'weekday', day: number, next: boolean }
+  | { kind: 'weekday', day: number, next: boolean, last?: boolean }
   | { kind: 'date', year?: number, month: number, day: number }
   | { kind: 'monthday', day: number }
 
@@ -80,6 +82,8 @@ interface Parts {
   bare?: boolean
   tod?: Clock
   every?: Every
+  // "now", "just now"
+  now?: boolean
 }
 
 // a component reads tokens at i into p, returning how many it used
@@ -148,7 +152,12 @@ const duration = (t: string[], i: number): (Span & { used: number }) | undefined
 
 // "in 2 hours", "after 10 minutes", "2 hours from now", "in 5" (minutes)
 const relative: Component = (t, i, p) => {
-  if (p.rel !== undefined || p.months !== undefined) return 0
+  if (p.rel !== undefined || p.months !== undefined || p.now) return 0
+  const now = /^(?:just |right )?now$/.exec(t.slice(i, i + 2).join(' ')) ?? /^now$/.exec(t[i] ?? '')
+  if (now) {
+    p.now = true
+    return now[0].split(' ').length
+  }
   const lead = t[i] === 'in' || t[i] === 'after' || t[i] === 'within'
   const d = duration(t, lead ? i + 1 : i)
   if (d) {
@@ -156,7 +165,11 @@ const relative: Component = (t, i, p) => {
     const tail = t.slice(i + used, i + used + 2).join(' ')
     if (tail === 'from now') used += 2
     else if (t[i + used] === 'later' || t[i + used] === 'time' || t[i + used] === "time's") used += 1
-    else if (!lead) return 0
+    else if (!lead && t[i + used] === 'ago') {
+      p.rel = -d.ms
+      if (d.months) p.months = -d.months
+      return used + 1
+    } else if (!lead) return 0
     p.rel = d.ms
     if (d.months) p.months = d.months
     return used
@@ -292,6 +305,16 @@ const day: Component = (t, i, p) => {
     return after.startsWith('the ') ? 4 : 3
   }
   if (TOMORROW.has(w)) { p.day = { kind: 'offset', days: 1 }; return 1 }
+  if (w === 'yesterday') { p.day = { kind: 'offset', days: -1 }; return 1 }
+  if (two === 'last night') {
+    p.day = { kind: 'offset', days: -1 }
+    p.tod ??= PARTS_OF_DAY.night
+    return 2
+  }
+  if (/^(?:the )?day before yesterday/.test(after)) {
+    p.day = { kind: 'offset', days: -2 }
+    return after.startsWith('the ') ? 4 : 3
+  }
   if (two === 'next week') { p.day = { kind: 'weekday', day: 1, next: true }; return 2 }
   if (two === 'next month') {
     p.months = 1
@@ -311,17 +334,19 @@ const day: Component = (t, i, p) => {
   }
   let j = i
   let next = false
+  let last = false
   if (t[j] === 'on') j++
+  else if (t[j] === 'last') { last = true; j++ }
   else if (two === 'this coming') j += 2
   else if (t[j] === 'this' || t[j] === 'coming') j++
   else if (t[j] === 'next') { next = true; j++ }
   const wd = isPluralDays(t[j]) ? undefined : T.weekdayOf(t[j] ?? '')
   // "in the sun", "where I sat" stay in the message
   if (wd !== undefined && (j > i || !AMBIGUOUS_DAYS.has(t[j]!))) {
-    p.day = { kind: 'weekday', day: wd, next }
+    p.day = { kind: 'weekday', day: wd, next, ...last ? { last } : {} }
     return j + 1 - i
   }
-  if (next || j - i > 1) return 0
+  if (next || last || j - i > 1) return 0
   const d = date(t, j)
   if (!d) return 0
   p.day = d.spec
@@ -426,6 +451,7 @@ const finalClock = (p: Parts, opts: WhenOptions): Clock => {
 const resolve = (p: Parts, tz: string, now: number, opts: WhenOptions): When | undefined => {
   // a bare "3" is too likely to be part of the message
   if (p.bare && !p.day && !p.every && !p.tod) return undefined
+  if (p.now) return undefined
   const timed = !!(p.clock || p.tod)
   const c = finalClock(p, opts)
   const n = T.zonedParts(now, tz)
@@ -473,6 +499,7 @@ const resolve = (p: Parts, tz: string, now: number, opts: WhenOptions): When | u
   if (!d) return { at: nextClock() }
   if (d.kind === 'offset') return { at: at(d.days) }
   if (d.kind === 'weekday') {
+    if (d.last) return undefined
     let next = T.nextWeekly([d.day], c.hour, c.minute, tz, now)
     if (d.next && T.dayKey(next, tz) === T.dayKey(now, tz)) next = T.nextWeekly([d.day], c.hour, c.minute, tz, next)
     return { at: next }
@@ -493,12 +520,60 @@ const resolve = (p: Parts, tz: string, now: number, opts: WhenOptions): When | u
   return { at: T.fromZoned(year + 1, d.month, d.day, c.hour, c.minute, tz) }
 }
 
+// the latest moment matching the parts, at or before now
+const resolvePast = (p: Parts, tz: string, now: number, opts: WhenOptions): number | undefined => {
+  if (p.every || p.startOfMonth || (p.bare && !p.day && !p.tod && p.rel === undefined)) return undefined
+  const timed = !!(p.clock || p.tod)
+  if (p.now) return timed || p.day || p.rel !== undefined || p.months !== undefined ? undefined : now
+  const c = finalClock(p, opts)
+  const n = T.zonedParts(now, tz)
+  const at = (year: number, month: number, day: number): number => T.fromZoned(year, month, day, c.hour, c.minute, tz)
+  const daysBack = (days: number): number => at(n.year, n.month, n.day - days)
+
+  if (p.months !== undefined || p.rel !== undefined) {
+    if (p.day || (p.rel ?? 0) > 0 || (p.months ?? 0) > 0) return undefined
+    const month = n.month + (p.months ?? 0)
+    const start = p.months === undefined ? now : T.fromZoned(n.year, month, Math.min(n.day, T.daysInMonth(n.year, month)), n.hour, n.minute, tz)
+    const then = start + (p.rel ?? 0)
+    if (!timed) return then
+    // "3 days ago at 9pm"
+    const d = T.zonedParts(then, tz)
+    return at(d.year, d.month, d.day)
+  }
+
+  const d = p.day
+  if (!d) return daysBack(0) <= now ? daysBack(0) : daysBack(1)
+  if (d.kind === 'offset') return d.days > 0 ? undefined : daysBack(-d.days)
+  if (d.kind === 'weekday') {
+    if (d.next) return undefined
+    const back = (n.weekday - d.day + 7) % 7
+    // today only with a clock already gone
+    return daysBack(back === 0 && (d.last || !timed || daysBack(0) > now) ? 7 : back)
+  }
+  if (d.kind === 'monthday') {
+    for (let offset = 0; offset <= 12; offset++) {
+      if (d.day > T.daysInMonth(n.year, n.month - offset)) continue
+      const candidate = at(n.year, n.month - offset, d.day)
+      if (candidate <= now) return candidate
+    }
+    return undefined
+  }
+  const year = d.year ?? n.year
+  if (d.month < 1 || d.month > 12 || d.day > T.daysInMonth(year, d.month)) return undefined
+  const candidate = at(year, d.month, d.day)
+  if (candidate <= now || d.year !== undefined) return candidate
+  return d.day > T.daysInMonth(year - 1, d.month) ? undefined : at(year - 1, d.month, d.day)
+}
+
 const inRange = (when: When | undefined, now: number): When | undefined =>
   when && when.at > now && when.at - now <= T.MAX_AHEAD_MS ? when : undefined
 
 const parseTokens = (t: string[], tz: string, now: number, opts: WhenOptions): When | undefined => {
   const p = parseParts(t)
-  return p ? inRange(resolve(p, tz, now, opts), now) : undefined
+  if (!p) return undefined
+  if (!opts.past) return inRange(resolve(p, tz, now, opts), now)
+  const at = resolvePast(p, tz, now, opts)
+  return at !== undefined && at <= now && now - at <= T.MAX_AHEAD_MS ? { at } : undefined
 }
 
 // "in 5 minutes", "tonight", "tomorrow morning", "next friday at 3", "every weekday at 9am", "on the 1st every month"

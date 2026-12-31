@@ -1,0 +1,2627 @@
+{
+ "notice": "Recorded 2026-12-31 for tests. pw: PsychonautWiki, CC BY-SA 4.0, https://psychonautwiki.org. drugs and combos: Required Notice: Copyright TripSit (https://tripsit.me), PolyForm Noncommercial License 1.0.0, https://polyformproject.org/licenses/noncommercial/1.0.0",
+ "pw": {
+  "LSD": {
+   "name": "LSD",
+   "url": "https://psychonautwiki.org/wiki/LSD",
+   "addictionPotential": "non-addictive with a low abuse potential",
+   "class": {
+    "psychoactive": [
+     "Psychedelic"
+    ]
+   },
+   "tolerance": {
+    "full": "almost immediately after ingestion",
+    "half": null,
+    "zero": "5 days"
+   },
+   "crossTolerances": [
+    "psychedelics"
+   ],
+   "uncertainInteractions": [
+    {
+     "name": "Cannabis"
+    },
+    {
+     "name": "Stimulants"
+    }
+   ],
+   "unsafeInteractions": [
+    {
+     "name": "Tramadol"
+    },
+    {
+     "name": "Deliriants"
+    },
+    {
+     "name": "Tricyclic antidepressants"
+    },
+    {
+     "name": "Ritonavir"
+    }
+   ],
+   "dangerousInteractions": [
+    {
+     "name": "Lithium"
+    }
+   ],
+   "roas": [
+    {
+     "name": "sublingual",
+     "dose": {
+      "units": "µg",
+      "threshold": 15,
+      "light": {
+       "min": 15,
+       "max": 75
+      },
+      "common": {
+       "min": 75,
+       "max": 150
+      },
+      "strong": {
+       "min": 150,
+       "max": 300
+      },
+      "heavy": 300
+     },
+     "duration": {
+      "onset": {
+       "min": 15,
+       "max": 30,
+       "units": "minutes"
+      },
+      "comeup": {
+       "min": 45,
+       "max": 90,
+       "units": "minutes"
+      },
+      "peak": {
+       "min": 3,
+       "max": 5,
+       "units": "hours"
+      },
+      "offset": {
+       "min": 3,
+       "max": 5,
+       "units": "hours"
+      },
+      "afterglow": {
+       "min": 12,
+       "max": 48,
+       "units": "hours"
+      },
+      "total": {
+       "min": 8,
+       "max": 12,
+       "units": "hours"
+      }
+     }
+    }
+   ]
+  },
+  "Psilocybin mushrooms": {
+   "name": "Psilocybin mushrooms",
+   "url": "https://psychonautwiki.org/wiki/Psilocybin%20mushrooms",
+   "addictionPotential": "low abuse potential, no physical dependence potential",
+   "class": {
+    "psychoactive": [
+     "Psychedelic"
+    ]
+   },
+   "tolerance": {
+    "full": "almost immediately after ingestion",
+    "half": "3 days",
+    "zero": "7 days"
+   },
+   "crossTolerances": [
+    "psychedelic"
+   ],
+   "uncertainInteractions": [
+    {
+     "name": "Cannabis"
+    },
+    {
+     "name": "Amphetamines"
+    },
+    {
+     "name": "Cocaine"
+    }
+   ],
+   "unsafeInteractions": [
+    {
+     "name": "Tramadol"
+    },
+    {
+     "name": "Lithium"
+    }
+   ],
+   "dangerousInteractions": null,
+   "roas": [
+    {
+     "name": "oral",
+     "dose": {
+      "units": "mg",
+      "threshold": 2.5,
+      "light": {
+       "min": 2.5,
+       "max": 10
+      },
+      "common": {
+       "min": 10,
+       "max": 25
+      },
+      "strong": {
+       "min": 25,
+       "max": 50
+      },
+      "heavy": 50
+     },
+     "duration": {
+      "onset": {
+       "min": 20,
+       "max": 45,
+       "units": "minutes"
+      },
+      "comeup": {
+       "min": 1,
+       "max": 1.5,
+       "units": "hours"
+      },
+      "peak": {
+       "min": 2,
+       "max": 2.5,
+       "units": "hours"
+      },
+      "offset": {
+       "min": 2.5,
+       "max": 3.5,
+       "units": "hours"
+      },
+      "afterglow": {
+       "min": 4,
+       "max": 24,
+       "units": "hours"
+      },
+      "total": {
+       "min": 6,
+       "max": 8,
+       "units": "hours"
+      }
+     }
+    }
+   ]
+  },
+  "Alprazolam": {
+   "name": "Alprazolam",
+   "url": "https://psychonautwiki.org/wiki/Alprazolam",
+   "addictionPotential": "extremely physically and psychologically addictive",
+   "class": {
+    "psychoactive": [
+     "Depressant"
+    ]
+   },
+   "tolerance": {
+    "full": "within a couple of days of continuous use",
+    "half": null,
+    "zero": "7-14 days"
+   },
+   "crossTolerances": [
+    "benzodiazepines"
+   ],
+   "uncertainInteractions": [
+    {
+     "name": "Stimulants"
+    }
+   ],
+   "unsafeInteractions": null,
+   "dangerousInteractions": [
+    {
+     "name": "Depressants"
+    },
+    {
+     "name": "Dissociatives"
+    }
+   ],
+   "roas": [
+    {
+     "name": "inhaled",
+     "dose": {
+      "units": "mg",
+      "threshold": 0.05,
+      "light": {
+       "min": 0.05,
+       "max": 0.25
+      },
+      "common": {
+       "min": 0.25,
+       "max": 0.5
+      },
+      "strong": {
+       "min": 0.5,
+       "max": 1
+      },
+      "heavy": 1
+     },
+     "duration": {
+      "onset": {
+       "min": 5,
+       "max": 10,
+       "units": "seconds"
+      },
+      "comeup": {
+       "min": 5,
+       "max": 10,
+       "units": "minutes"
+      },
+      "peak": {
+       "min": 1,
+       "max": 2,
+       "units": "hours"
+      },
+      "offset": {
+       "min": 2,
+       "max": 3,
+       "units": "hours"
+      },
+      "afterglow": null,
+      "total": {
+       "min": 4,
+       "max": 5,
+       "units": "hours"
+      }
+     }
+    },
+    {
+     "name": "oral",
+     "dose": {
+      "units": "mg",
+      "threshold": 0.1,
+      "light": {
+       "min": 0.25,
+       "max": 0.5
+      },
+      "common": {
+       "min": 0.5,
+       "max": 1.5
+      },
+      "strong": {
+       "min": 1.5,
+       "max": 2
+      },
+      "heavy": 2
+     },
+     "duration": {
+      "onset": {
+       "min": 15,
+       "max": 30,
+       "units": "minutes"
+      },
+      "comeup": {
+       "min": 50,
+       "max": 90,
+       "units": "minutes"
+      },
+      "peak": {
+       "min": 1,
+       "max": 2,
+       "units": "hours"
+      },
+      "offset": {
+       "min": 2,
+       "max": 4,
+       "units": "hours"
+      },
+      "afterglow": {
+       "min": 6,
+       "max": 24,
+       "units": "hours"
+      },
+      "total": {
+       "min": 6,
+       "max": 8,
+       "units": "hours"
+      }
+     }
+    }
+   ]
+  },
+  "Alcohol": {
+   "name": "Alcohol",
+   "url": "https://psychonautwiki.org/wiki/Alcohol",
+   "addictionPotential": "extremely addictive with a high potential for abuse",
+   "class": {
+    "psychoactive": [
+     "Depressant"
+    ]
+   },
+   "tolerance": {
+    "full": "develops with prolonged and repeated use",
+    "half": "3 - 7 days",
+    "zero": "1 - 2 weeks"
+   },
+   "crossTolerances": [
+    "GABA",
+    "depressants"
+   ],
+   "uncertainInteractions": [
+    {
+     "name": "Stimulants"
+    },
+    {
+     "name": "Cannabis"
+    },
+    {
+     "name": "Amphetamines"
+    },
+    {
+     "name": "AMT"
+    },
+    {
+     "name": "MDMA"
+    },
+    {
+     "name": "Nitrous"
+    },
+    {
+     "name": "SSRIs"
+    }
+   ],
+   "unsafeInteractions": [
+    {
+     "name": "Cocaine"
+    },
+    {
+     "name": "MAOIs"
+    },
+    {
+     "name": "PCP"
+    },
+    {
+     "name": "ALDH2 inhibitors"
+    },
+    {
+     "name": "Hepatotoxic drugs"
+    }
+   ],
+   "dangerousInteractions": [
+    {
+     "name": "Depressants"
+    },
+    {
+     "name": "Dissociatives"
+    },
+    {
+     "name": "Benzodiazepines"
+    },
+    {
+     "name": "DXM"
+    },
+    {
+     "name": "GHB"
+    },
+    {
+     "name": "GBL"
+    },
+    {
+     "name": "Ketamine"
+    },
+    {
+     "name": "MXE"
+    },
+    {
+     "name": "Opioids"
+    },
+    {
+     "name": "Tramadol"
+    }
+   ],
+   "roas": [
+    {
+     "name": "oral",
+     "dose": {
+      "units": "g",
+      "threshold": 10,
+      "light": {
+       "min": 10,
+       "max": 20
+      },
+      "common": {
+       "min": 20,
+       "max": 30
+      },
+      "strong": {
+       "min": 30,
+       "max": 40
+      },
+      "heavy": 40
+     },
+     "duration": {
+      "onset": {
+       "min": 2,
+       "max": 5,
+       "units": "minutes"
+      },
+      "comeup": {
+       "min": 15,
+       "max": 45,
+       "units": "minutes"
+      },
+      "peak": {
+       "min": 30,
+       "max": 90,
+       "units": "minutes"
+      },
+      "offset": {
+       "min": 45,
+       "max": 120,
+       "units": "minutes"
+      },
+      "afterglow": {
+       "min": 6,
+       "max": 48,
+       "units": "hours"
+      },
+      "total": {
+       "min": 1.5,
+       "max": 5,
+       "units": "hours"
+      }
+     }
+    }
+   ]
+  },
+  "MDMA": {
+   "name": "MDMA",
+   "url": "https://psychonautwiki.org/wiki/MDMA",
+   "addictionPotential": "moderately addictive with a high potential for abuse",
+   "class": {
+    "psychoactive": [
+     "Entactogen",
+     "Stimulants"
+    ]
+   },
+   "tolerance": {
+    "full": "with prolonged and repeated use",
+    "half": "1 month",
+    "zero": "2.5 months"
+   },
+   "crossTolerances": [
+    "dopaminergic",
+    "serotonergic",
+    "stimulant"
+   ],
+   "uncertainInteractions": [
+    {
+     "name": "5-MeO-xxT"
+    },
+    {
+     "name": "Alcohol"
+    },
+    {
+     "name": "Cocaine"
+    },
+    {
+     "name": "DOx"
+    },
+    {
+     "name": "GHB"
+    },
+    {
+     "name": "GBL"
+    },
+    {
+     "name": "MXE"
+    },
+    {
+     "name": "ΑMT"
+    },
+    {
+     "name": "Protease Inhibitors"
+    },
+    {
+     "name": "SSRIs"
+    },
+    {
+     "name": "SNRIs"
+    }
+   ],
+   "unsafeInteractions": [
+    {
+     "name": "25x-NBOMe"
+    },
+    {
+     "name": "PCP"
+    },
+    {
+     "name": "Serotonin releasers"
+    },
+    {
+     "name": "2C-T-x"
+    },
+    {
+     "name": "5-HTP"
+    }
+   ],
+   "dangerousInteractions": [
+    {
+     "name": "Tramadol"
+    },
+    {
+     "name": "MAOIs"
+    },
+    {
+     "name": "DXM"
+    }
+   ],
+   "roas": [
+    {
+     "name": "oral",
+     "dose": {
+      "units": "mg",
+      "threshold": 20,
+      "light": {
+       "min": 20,
+       "max": 80
+      },
+      "common": {
+       "min": 80,
+       "max": 120
+      },
+      "strong": {
+       "min": 120,
+       "max": 150
+      },
+      "heavy": 150
+     },
+     "duration": {
+      "onset": {
+       "min": 30,
+       "max": 45,
+       "units": "minutes"
+      },
+      "comeup": {
+       "min": 15,
+       "max": 30,
+       "units": "minutes"
+      },
+      "peak": {
+       "min": 1.5,
+       "max": 2.5,
+       "units": "hours"
+      },
+      "offset": {
+       "min": 1,
+       "max": 1.5,
+       "units": "hours"
+      },
+      "afterglow": {
+       "min": 12,
+       "max": 48,
+       "units": "hours"
+      },
+      "total": {
+       "min": 3,
+       "max": 6,
+       "units": "hours"
+      }
+     }
+    }
+   ]
+  },
+  "Oxycodone": {
+   "name": "Oxycodone",
+   "url": "https://psychonautwiki.org/wiki/Oxycodone",
+   "addictionPotential": "moderately addictive with a high potential for abuse",
+   "class": {
+    "psychoactive": [
+     "Opioids"
+    ]
+   },
+   "tolerance": {
+    "full": "develops with prolonged and repeated use",
+    "half": "3 - 7 days",
+    "zero": "1 - 2 weeks"
+   },
+   "crossTolerances": [
+    "opioids"
+   ],
+   "uncertainInteractions": [
+    {
+     "name": "MAOIs"
+    },
+    {
+     "name": "Nitrous"
+    },
+    {
+     "name": "PCP"
+    },
+    {
+     "name": "Stimulants"
+    }
+   ],
+   "unsafeInteractions": null,
+   "dangerousInteractions": [
+    {
+     "name": "Alcohol"
+    },
+    {
+     "name": "Benzodiazepines"
+    },
+    {
+     "name": "DXM"
+    },
+    {
+     "name": "GHB"
+    },
+    {
+     "name": "GBL"
+    },
+    {
+     "name": "Ketamine"
+    },
+    {
+     "name": "MXE"
+    },
+    {
+     "name": "Tramadol"
+    },
+    {
+     "name": "Grapefruit"
+    }
+   ],
+   "roas": [
+    {
+     "name": "insufflated",
+     "dose": {
+      "units": "mg",
+      "threshold": 1,
+      "light": {
+       "min": 2.5,
+       "max": 7.5
+      },
+      "common": {
+       "min": 7.5,
+       "max": 15
+      },
+      "strong": {
+       "min": 15,
+       "max": 25
+      },
+      "heavy": 25
+     },
+     "duration": {
+      "onset": {
+       "min": 2,
+       "max": 7,
+       "units": "minutes"
+      },
+      "comeup": {
+       "min": 20,
+       "max": 40,
+       "units": "minutes"
+      },
+      "peak": {
+       "min": 1.5,
+       "max": 4,
+       "units": "hours"
+      },
+      "offset": {
+       "min": 45,
+       "max": 120,
+       "units": "minutes"
+      },
+      "afterglow": null,
+      "total": {
+       "min": 3,
+       "max": 5,
+       "units": "hours"
+      }
+     }
+    },
+    {
+     "name": "intravenous",
+     "dose": {
+      "units": "mg",
+      "threshold": 1,
+      "light": {
+       "min": 2.5,
+       "max": 5
+      },
+      "common": {
+       "min": 7.5,
+       "max": 10
+      },
+      "strong": {
+       "min": 12.5,
+       "max": 15
+      },
+      "heavy": 15
+     },
+     "duration": {
+      "onset": {
+       "min": 0,
+       "max": 1,
+       "units": "minutes"
+      },
+      "comeup": null,
+      "peak": {
+       "min": 3,
+       "max": 5,
+       "units": "hours"
+      },
+      "offset": null,
+      "afterglow": null,
+      "total": {
+       "min": 3,
+       "max": 5,
+       "units": "hours"
+      }
+     }
+    },
+    {
+     "name": "oral",
+     "dose": {
+      "units": "mg",
+      "threshold": 1,
+      "light": {
+       "min": 2.5,
+       "max": 10
+      },
+      "common": {
+       "min": 10,
+       "max": 25
+      },
+      "strong": {
+       "min": 25,
+       "max": 40
+      },
+      "heavy": 40
+     },
+     "duration": {
+      "onset": {
+       "min": 10,
+       "max": 30,
+       "units": "minutes"
+      },
+      "comeup": {
+       "min": 60,
+       "max": 120,
+       "units": "minutes"
+      },
+      "peak": {
+       "min": 1,
+       "max": 2,
+       "units": "hours"
+      },
+      "offset": {
+       "min": 0,
+       "max": 2,
+       "units": "hours"
+      },
+      "afterglow": null,
+      "total": {
+       "min": 4,
+       "max": 8,
+       "units": "hours"
+      }
+     }
+    },
+    {
+     "name": "smoked",
+     "dose": {
+      "units": "mg",
+      "threshold": 1,
+      "light": {
+       "min": 1.5,
+       "max": 8
+      },
+      "common": {
+       "min": 8,
+       "max": 20
+      },
+      "strong": {
+       "min": 20,
+       "max": 35
+      },
+      "heavy": 30
+     },
+     "duration": {
+      "onset": null,
+      "comeup": null,
+      "peak": null,
+      "offset": null,
+      "afterglow": null,
+      "total": {
+       "min": 1,
+       "max": 3,
+       "units": "hours"
+      }
+     }
+    }
+   ]
+  },
+  "Caffeine": {
+   "name": "Caffeine",
+   "url": "https://psychonautwiki.org/wiki/Caffeine",
+   "addictionPotential": "develop with regular consumption, leading to cravings and withdrawal effects upon sudden cessation, but has low abuse potential",
+   "class": {
+    "psychoactive": [
+     "Stimulants"
+    ]
+   },
+   "tolerance": {
+    "full": "develops with prolonged and repeated use",
+    "half": "3 - 7 days",
+    "zero": "1 - 2 weeks"
+   },
+   "crossTolerances": [],
+   "uncertainInteractions": [
+    {
+     "name": "DOx"
+    },
+    {
+     "name": "25x-NBOMe"
+    },
+    {
+     "name": "ΑMT"
+    },
+    {
+     "name": "PCP"
+    },
+    {
+     "name": "Amphetamines"
+    },
+    {
+     "name": "MDMA"
+    },
+    {
+     "name": "Cocaine"
+    },
+    {
+     "name": "Lithium"
+    }
+   ],
+   "unsafeInteractions": null,
+   "dangerousInteractions": null,
+   "roas": [
+    {
+     "name": "insufflated",
+     "dose": {
+      "units": "mg",
+      "threshold": 2.5,
+      "light": {
+       "min": 10,
+       "max": 25
+      },
+      "common": {
+       "min": 25,
+       "max": 40
+      },
+      "strong": {
+       "min": 40,
+       "max": 80
+      },
+      "heavy": 80
+     },
+     "duration": {
+      "onset": {
+       "min": 0.5,
+       "max": 2,
+       "units": "minutes"
+      },
+      "comeup": {
+       "min": 0.5,
+       "max": 2,
+       "units": "minutes"
+      },
+      "peak": {
+       "min": 0.5,
+       "max": 1,
+       "units": "hours"
+      },
+      "offset": {
+       "min": 6,
+       "max": 10,
+       "units": "hours"
+      },
+      "afterglow": {
+       "min": 6,
+       "max": 24,
+       "units": "hours"
+      },
+      "total": {
+       "min": 1,
+       "max": 2.5,
+       "units": "hours"
+      }
+     }
+    },
+    {
+     "name": "oral",
+     "dose": {
+      "units": "mg",
+      "threshold": 10,
+      "light": {
+       "min": 20,
+       "max": 50
+      },
+      "common": {
+       "min": 50,
+       "max": 150
+      },
+      "strong": {
+       "min": 150,
+       "max": 500
+      },
+      "heavy": 500
+     },
+     "duration": {
+      "onset": {
+       "min": 5,
+       "max": 10,
+       "units": "minutes"
+      },
+      "comeup": {
+       "min": 10,
+       "max": 60,
+       "units": "minutes"
+      },
+      "peak": {
+       "min": 1,
+       "max": 2,
+       "units": "hours"
+      },
+      "offset": {
+       "min": 6,
+       "max": 10,
+       "units": "hours"
+      },
+      "afterglow": {
+       "min": 2,
+       "max": 4,
+       "units": "hours"
+      },
+      "total": {
+       "min": 2,
+       "max": 5,
+       "units": "hours"
+      }
+     }
+    },
+    {
+     "name": "smoked",
+     "dose": {
+      "units": "mg",
+      "threshold": 25,
+      "light": {
+       "min": 25,
+       "max": 75
+      },
+      "common": {
+       "min": 75,
+       "max": 125
+      },
+      "strong": {
+       "min": 125,
+       "max": 175
+      },
+      "heavy": 175
+     },
+     "duration": {
+      "onset": {
+       "min": 2,
+       "max": 5,
+       "units": "minutes"
+      },
+      "comeup": null,
+      "peak": {
+       "min": 10,
+       "max": 20,
+       "units": "minutes"
+      },
+      "offset": {
+       "min": 30,
+       "max": 45,
+       "units": "minutes"
+      },
+      "afterglow": {
+       "min": 2,
+       "max": 4,
+       "units": "hours"
+      },
+      "total": {
+       "min": 45,
+       "max": 70,
+       "units": "minutes"
+      }
+     }
+    }
+   ]
+  },
+  "DMT": {
+   "name": "DMT",
+   "url": "https://psychonautwiki.org/wiki/DMT",
+   "addictionPotential": "non-addictive with a low abuse potential",
+   "class": {
+    "psychoactive": [
+     "Psychedelic"
+    ]
+   },
+   "tolerance": {
+    "full": "does not appear to occur",
+    "half": null,
+    "zero": null
+   },
+   "crossTolerances": [
+    "psychedelics"
+   ],
+   "uncertainInteractions": [
+    {
+     "name": "Cannabis"
+    },
+    {
+     "name": "Stimulants"
+    }
+   ],
+   "unsafeInteractions": [
+    {
+     "name": "Tramadol"
+    }
+   ],
+   "dangerousInteractions": [
+    {
+     "name": "Lithium"
+    }
+   ],
+   "roas": [
+    {
+     "name": "intravenous",
+     "dose": {
+      "units": "mg",
+      "threshold": 4,
+      "light": {
+       "min": 4,
+       "max": 10
+      },
+      "common": {
+       "min": 10,
+       "max": 15
+      },
+      "strong": {
+       "min": 15,
+       "max": 20
+      },
+      "heavy": 20
+     },
+     "duration": {
+      "onset": {
+       "min": 2,
+       "max": 10,
+       "units": "seconds"
+      },
+      "comeup": {
+       "min": 70,
+       "max": 100,
+       "units": "seconds"
+      },
+      "peak": {
+       "min": 2,
+       "max": 5,
+       "units": "minutes"
+      },
+      "offset": {
+       "min": 10,
+       "max": 20,
+       "units": "minutes"
+      },
+      "afterglow": null,
+      "total": {
+       "min": 15,
+       "max": 30,
+       "units": "minutes"
+      }
+     }
+    },
+    {
+     "name": "smoked",
+     "dose": {
+      "units": "mg",
+      "threshold": 2,
+      "light": {
+       "min": 10,
+       "max": 20
+      },
+      "common": {
+       "min": 20,
+       "max": 40
+      },
+      "strong": {
+       "min": 40,
+       "max": 60
+      },
+      "heavy": 60
+     },
+     "duration": {
+      "onset": {
+       "min": 20,
+       "max": 40,
+       "units": "seconds"
+      },
+      "comeup": {
+       "min": 1,
+       "max": 3,
+       "units": "minutes"
+      },
+      "peak": {
+       "min": 2,
+       "max": 8,
+       "units": "minutes"
+      },
+      "offset": {
+       "min": 1,
+       "max": 6,
+       "units": "minutes"
+      },
+      "afterglow": {
+       "min": 10,
+       "max": 60,
+       "units": "minutes"
+      },
+      "total": {
+       "min": 5,
+       "max": 20,
+       "units": "minutes"
+      }
+     }
+    }
+   ]
+  },
+  "2C-B": {
+   "name": "2C-B",
+   "url": "https://psychonautwiki.org/wiki/2C-B",
+   "addictionPotential": "non-addictive with a low potential for abuse",
+   "class": {
+    "psychoactive": [
+     "Psychedelic"
+    ]
+   },
+   "tolerance": null,
+   "crossTolerances": null,
+   "uncertainInteractions": [
+    {
+     "name": "Cannabis"
+    },
+    {
+     "name": "Stimulants"
+    }
+   ],
+   "unsafeInteractions": [
+    {
+     "name": "Tramadol"
+    }
+   ],
+   "dangerousInteractions": [
+    {
+     "name": "Lithium"
+    }
+   ],
+   "roas": [
+    {
+     "name": "insufflated",
+     "dose": {
+      "units": "mg",
+      "threshold": 1,
+      "light": {
+       "min": 5,
+       "max": 8
+      },
+      "common": {
+       "min": 8,
+       "max": 12
+      },
+      "strong": {
+       "min": 12,
+       "max": 23
+      },
+      "heavy": 23
+     },
+     "duration": {
+      "onset": {
+       "min": 1,
+       "max": 5,
+       "units": "minutes"
+      },
+      "comeup": {
+       "min": 15,
+       "max": 30,
+       "units": "minutes"
+      },
+      "peak": {
+       "min": 60,
+       "max": 90,
+       "units": "minutes"
+      },
+      "offset": {
+       "min": 2,
+       "max": 3,
+       "units": "hours"
+      },
+      "afterglow": {
+       "min": 2,
+       "max": 4,
+       "units": "hours"
+      },
+      "total": {
+       "min": 4,
+       "max": 6,
+       "units": "hours"
+      }
+     }
+    },
+    {
+     "name": "intravenous",
+     "dose": {
+      "units": "mg",
+      "threshold": 1,
+      "light": {
+       "min": 1,
+       "max": 2.5
+      },
+      "common": {
+       "min": 2.5,
+       "max": 5
+      },
+      "strong": {
+       "min": 5,
+       "max": 10
+      },
+      "heavy": 10
+     },
+     "duration": {
+      "onset": {
+       "min": 5,
+       "max": 15,
+       "units": "seconds"
+      },
+      "comeup": null,
+      "peak": {
+       "min": 15,
+       "max": 30,
+       "units": "minutes"
+      },
+      "offset": {
+       "min": 1.5,
+       "max": 2,
+       "units": "hours"
+      },
+      "afterglow": null,
+      "total": {
+       "min": 2,
+       "max": 3,
+       "units": "hours"
+      }
+     }
+    },
+    {
+     "name": "oral",
+     "dose": {
+      "units": "mg",
+      "threshold": 5,
+      "light": {
+       "min": 10,
+       "max": 15
+      },
+      "common": {
+       "min": 15,
+       "max": 25
+      },
+      "strong": {
+       "min": 25,
+       "max": 45
+      },
+      "heavy": 45
+     },
+     "duration": {
+      "onset": {
+       "min": 20,
+       "max": 40,
+       "units": "minutes"
+      },
+      "comeup": {
+       "min": 60,
+       "max": 90,
+       "units": "minutes"
+      },
+      "peak": {
+       "min": 60,
+       "max": 90,
+       "units": "minutes"
+      },
+      "offset": {
+       "min": 2.5,
+       "max": 3.5,
+       "units": "hours"
+      },
+      "afterglow": {
+       "min": 2,
+       "max": 4,
+       "units": "hours"
+      },
+      "total": {
+       "min": 5,
+       "max": 7,
+       "units": "hours"
+      }
+     }
+    },
+    {
+     "name": "rectal",
+     "dose": {
+      "units": "mg",
+      "threshold": 1,
+      "light": {
+       "min": 5,
+       "max": 8
+      },
+      "common": {
+       "min": 8,
+       "max": 12
+      },
+      "strong": {
+       "min": 12,
+       "max": 23
+      },
+      "heavy": 23
+     },
+     "duration": {
+      "onset": {
+       "min": 0,
+       "max": 20,
+       "units": "minutes"
+      },
+      "comeup": null,
+      "peak": null,
+      "offset": null,
+      "afterglow": null,
+      "total": {
+       "min": 4,
+       "max": 7,
+       "units": "hours"
+      }
+     }
+    }
+   ]
+  },
+  "Cannabis": {
+   "name": "Cannabis",
+   "url": "https://psychonautwiki.org/wiki/Cannabis",
+   "addictionPotential": "moderately habit-forming",
+   "class": {
+    "psychoactive": null
+   },
+   "tolerance": {
+    "full": "develops with prolonged and repeated use",
+    "half": "1 - 2 weeks",
+    "zero": "2 - 3 weeks"
+   },
+   "crossTolerances": [
+    "cannabinoids"
+   ],
+   "uncertainInteractions": [
+    {
+     "name": "2C-T-x"
+    },
+    {
+     "name": "2C-x"
+    },
+    {
+     "name": "5-MeO-xxT"
+    },
+    {
+     "name": "Amphetamines"
+    },
+    {
+     "name": "aMT"
+    },
+    {
+     "name": "Cocaine"
+    },
+    {
+     "name": "DMT"
+    },
+    {
+     "name": "DOx"
+    },
+    {
+     "name": "LSD"
+    },
+    {
+     "name": "Mescaline"
+    },
+    {
+     "name": "Mushrooms"
+    },
+    {
+     "name": "25x-NBOMe"
+    }
+   ],
+   "unsafeInteractions": null,
+   "dangerousInteractions": [
+    {
+     "name": "Lithium"
+    }
+   ],
+   "roas": [
+    {
+     "name": "oral",
+     "dose": {
+      "units": "mg",
+      "threshold": 1,
+      "light": {
+       "min": 2.5,
+       "max": 5
+      },
+      "common": {
+       "min": 5,
+       "max": 10
+      },
+      "strong": {
+       "min": 10,
+       "max": 25
+      },
+      "heavy": 25
+     },
+     "duration": {
+      "onset": {
+       "min": 20,
+       "max": 60,
+       "units": "minutes"
+      },
+      "comeup": {
+       "min": 30,
+       "max": 60,
+       "units": "minutes"
+      },
+      "peak": {
+       "min": 1,
+       "max": 2,
+       "units": "hours"
+      },
+      "offset": {
+       "min": 4,
+       "max": 6,
+       "units": "hours"
+      },
+      "afterglow": {
+       "min": 6,
+       "max": 12,
+       "units": "hours"
+      },
+      "total": {
+       "min": 4,
+       "max": 10,
+       "units": "hours"
+      }
+     }
+    },
+    {
+     "name": "smoked",
+     "dose": {
+      "units": "mg",
+      "threshold": 0.4,
+      "light": {
+       "min": 0.4,
+       "max": 2
+      },
+      "common": {
+       "min": 2,
+       "max": 4
+      },
+      "strong": {
+       "min": 4,
+       "max": 10
+      },
+      "heavy": 10
+     },
+     "duration": {
+      "onset": {
+       "min": 0.1,
+       "max": 10,
+       "units": "minutes"
+      },
+      "comeup": {
+       "min": 5,
+       "max": 10,
+       "units": "minutes"
+      },
+      "peak": {
+       "min": 15,
+       "max": 45,
+       "units": "minutes"
+      },
+      "offset": {
+       "min": 3,
+       "max": 4,
+       "units": "hours"
+      },
+      "afterglow": {
+       "min": 45,
+       "max": 180,
+       "units": "minutes"
+      },
+      "total": {
+       "min": 2.5,
+       "max": 5,
+       "units": "hours"
+      }
+     }
+    },
+    {
+     "name": "sublingual",
+     "dose": null,
+     "duration": {
+      "onset": {
+       "min": 1,
+       "max": 10,
+       "units": "minutes"
+      },
+      "comeup": {
+       "min": 15,
+       "max": 30,
+       "units": "minutes"
+      },
+      "peak": {
+       "min": 30,
+       "max": 60,
+       "units": "minutes"
+      },
+      "offset": {
+       "min": 4,
+       "max": 6,
+       "units": "hours"
+      },
+      "afterglow": null,
+      "total": {
+       "min": 3,
+       "max": 7,
+       "units": "hours"
+      }
+     }
+    }
+   ]
+  },
+  "Selective serotonin reuptake inhibitor": {
+   "name": "Selective serotonin reuptake inhibitor",
+   "url": "https://psychonautwiki.org/wiki/Selective%20serotonin%20reuptake%20inhibitor",
+   "summary": "This  page  has not been fully approved by the PsychonautWiki administrators. It may contain incorrect information, particularly with respect to dosage, duration, subjective effects, toxicity and other risks. It may also not meet PW style and grammar standards.",
+   "addictionPotential": null,
+   "class": null,
+   "tolerance": null,
+   "crossTolerances": null,
+   "uncertainInteractions": null,
+   "unsafeInteractions": null,
+   "dangerousInteractions": null,
+   "roas": null
+  }
+ },
+ "drugs": {
+  "lsd": {
+   "aliases": [
+    "lsd-25",
+    "acid",
+    "cid",
+    "lucy"
+   ],
+   "categories": [
+    "psychedelic",
+    "common"
+   ],
+   "dose_note": " Note: These doses are for pure LSD, note that tabs are often rather a lot weaker than they are advertised.",
+   "formatted_aftereffects": {
+    "_unit": "hours",
+    "value": "12-24"
+   },
+   "formatted_dose": {
+    "Oral": {
+     "Common": "100-150ug",
+     "Heavy": "250ug+",
+     "Light": "50-100ug",
+     "Strong": "175-225ug"
+    }
+   },
+   "formatted_duration": {
+    "_unit": "hours",
+    "value": "9-14"
+   },
+   "formatted_effects": [
+    "visual distortions",
+    "a sense of childlike wonder",
+    "brightening of colors",
+    "racing thoughts",
+    "hue shifts",
+    "euphoria",
+    "anxiety",
+    "confusion"
+   ],
+   "formatted_onset": {
+    "_unit": "minutes",
+    "value": "45-90"
+   },
+   "name": "lsd",
+   "pretty_name": "LSD",
+   "properties": {}
+  },
+  "mushrooms": {
+   "aliases": [
+    "psilocybin",
+    "shrooms",
+    "mushroom",
+    "psylocybin"
+   ],
+   "categories": [
+    "psychedelic",
+    "common"
+   ],
+   "dose_note": " NOTE: Dosage ranges will vary between fungus strains. The doses given are for *dried* psilocybe cubensis mushrooms. The mushrooms are substantially more potent per-weight when dry.",
+   "formatted_aftereffects": {
+    "_unit": "hours",
+    "value": "1-24"
+   },
+   "formatted_dose": {
+    "Oral": {
+     "Common": "1.5-3.5g",
+     "Light": "0.5-1.5g",
+     "Strong": "3.5g+"
+    }
+   },
+   "formatted_duration": {
+    "_unit": "hours",
+    "value": "4-6"
+   },
+   "formatted_effects": [
+    "visual distortion",
+    "color enhancement",
+    "sense of connectedness with nature",
+    "sense of well-being",
+    "sense of wonder"
+   ],
+   "formatted_onset": {
+    "_unit": "hours",
+    "value": "1"
+   },
+   "name": "mushrooms",
+   "pretty_name": "Mushrooms",
+   "properties": {}
+  },
+  "alprazolam": {
+   "aliases": [
+    "xanax",
+    "prazolam",
+    "ksalol",
+    "niravam"
+   ],
+   "categories": [
+    "benzodiazepine",
+    "habit-forming",
+    "depressant",
+    "common"
+   ],
+   "dose_note": " NOTE: Warning - higher doses increase the chances of blacking out",
+   "formatted_aftereffects": {
+    "_unit": "hours",
+    "value": "6-24"
+   },
+   "formatted_dose": {
+    "Oral": {
+     "Common": "0.5-1.5mg",
+     "Heavy": "2mg",
+     "Light": "0.25-0.5mg",
+     "Strong": "1.5-2mg"
+    }
+   },
+   "formatted_duration": {
+    "_unit": "hours",
+    "value": "5-8"
+   },
+   "formatted_effects": [
+    "Anxiolytic",
+    "Sedative",
+    "Muscle Relaxant",
+    "Amnesia",
+    "Dystaxia",
+    "Hiccups",
+    "Loss of time",
+    "Loss of motor skills"
+   ],
+   "formatted_onset": {
+    "_unit": "minutes",
+    "value": "15-40"
+   },
+   "name": "alprazolam",
+   "pretty_name": "Alprazolam",
+   "properties": {}
+  },
+  "alcohol": {
+   "aliases": [
+    "etoh",
+    "beer",
+    "ethanol",
+    "booze",
+    "hooch"
+   ],
+   "categories": [
+    "depressant",
+    "habit-forming",
+    "common"
+   ],
+   "dose_note": " NOTE: Alcohol consumption should be spread out over a few hours and ideally separated by water breaks. Check the label on alcohol for unit content",
+   "formatted_aftereffects": {
+    "_unit": "hours",
+    "value": "6-48"
+   },
+   "formatted_dose": {
+    "Oral": {
+     "Common": "2-4units",
+     "Heavy": "5-6units",
+     "Light": "1-2units"
+    }
+   },
+   "formatted_duration": {
+    "_unit": "hours",
+    "value": "1.5-3"
+   },
+   "formatted_effects": [
+    "relaxation",
+    "mood lift",
+    "happiness",
+    "sociability",
+    "lowered inhibitions",
+    "analgesia",
+    "slurred speech",
+    "flushed skin",
+    "drowsiness",
+    "tolerance",
+    "euphoria",
+    "amnesia"
+   ],
+   "formatted_onset": {
+    "_unit": "minutes",
+    "value": "15-30"
+   },
+   "name": "alcohol",
+   "pretty_name": "Alcohol",
+   "properties": {}
+  },
+  "mdma": {
+   "aliases": [
+    "molly",
+    "ecstasy",
+    "adam",
+    "xtc",
+    "mandy",
+    "x",
+    "md"
+   ],
+   "categories": [
+    "stimulant",
+    "psychedelic",
+    "empathogen",
+    "habit-forming",
+    "common"
+   ],
+   "dose_note": " NOTE: Higher dosages may increase neurotoxic effects",
+   "formatted_aftereffects": {
+    "_unit": "hours",
+    "value": "1-72"
+   },
+   "formatted_dose": {
+    "Insufflated": {
+     "Common": "70-120mg",
+     "Heavy": "165mg+",
+     "Light": "30-70mg",
+     "Strong": "120-165mg"
+    },
+    "Oral": {
+     "Common": "75-125mg",
+     "Heavy": "175mg+",
+     "Light": "40-75mg",
+     "Strong": "125-175mg"
+    },
+    "Rectal": {
+     "Common": "70-120mg",
+     "Heavy": "165mg+",
+     "Light": "30-70mg",
+     "Strong": "120-165mg"
+    }
+   },
+   "formatted_duration": {
+    "_unit": "hours",
+    "value": "3-5"
+   },
+   "formatted_onset": {
+    "_unit": "minutes",
+    "value": "20-70"
+   },
+   "name": "mdma",
+   "pretty_name": "MDMA",
+   "properties": {}
+  },
+  "oxycodone": {
+   "aliases": [
+    "oxy",
+    "oxycontin",
+    "percocet",
+    "oxynorm"
+   ],
+   "categories": [
+    "opioid",
+    "habit-forming",
+    "depressant",
+    "common"
+   ],
+   "dose_note": " Note: Dosages reflect that while nasal bioavailability (BA) may be less than oral BA, nasal administration can cause an additional 'rush' (due to quicker onset); this may lead to a subjective experience of greater strength than an equivalent oral dose.",
+   "formatted_aftereffects": {
+    "_unit": "hours",
+    "value": "1-24"
+   },
+   "formatted_dose": {
+    "Insufflated": {
+     "Common": "7.5-15mg",
+     "Light": "2.5-7.5mg",
+     "Strong": "15-25mg"
+    },
+    "Oral": {
+     "Common": "10-25mg",
+     "Light": "2.5-10mg",
+     "Strong": "25-40mg"
+    }
+   },
+   "formatted_duration": {
+    "_unit": "hours",
+    "Insufflated": "3-5",
+    "Intravenous": "3-5",
+    "Oral_ER": "6-8",
+    "Oral_IR": "4-6"
+   },
+   "formatted_effects": [
+    "Pain relief",
+    "Respiratory depression",
+    "Sedation",
+    "Constipation",
+    "Cough suppression",
+    "Decreased libido",
+    "Difficulty urinating",
+    "Itchiness",
+    "Nausea",
+    "Pupil constriction",
+    "Stomach cramps",
+    "Appetite suppression",
+    "Euphoria",
+    "Anxiety suppression",
+    "Dream potentiation"
+   ],
+   "formatted_onset": {
+    "_unit": "minutes",
+    "Insufflated": "2-5",
+    "Intravenous": "0-1",
+    "Oral_ER": "40",
+    "Oral_IR": "20"
+   },
+   "name": "oxycodone",
+   "pretty_name": "Oxycodone",
+   "properties": {}
+  },
+  "caffeine": {
+   "aliases": [
+    "coffee"
+   ],
+   "categories": [
+    "stimulant",
+    "habit-forming",
+    "nootropic",
+    "common"
+   ],
+   "dose_note": " NOTE: The lethal dose for caffeine starts at approximately 3g. The average cup of coffee contains roughly 75-150mg of caffeine.",
+   "formatted_aftereffects": {
+    "_unit": "hours",
+    "value": "3-4"
+   },
+   "formatted_dose": {
+    "Oral": {
+     "Common": "75mg-250mg",
+     "Heavy": "400mg+",
+     "Light": "20-75mg",
+     "Strong": "250-400mg",
+     "Threshold": "10-20mg"
+    }
+   },
+   "formatted_duration": {
+    "_unit": "hours",
+    "value": "1.5-5"
+   },
+   "formatted_effects": [
+    "elevated heartrate",
+    "increase in cognitive abilities",
+    "physical agitation",
+    "panicked thinking",
+    "racing thoughts",
+    "uncomfortable bodyload"
+   ],
+   "formatted_onset": {
+    "_unit": "minutes",
+    "value": "5-10"
+   },
+   "name": "caffeine",
+   "pretty_name": "Caffeine",
+   "properties": {}
+  },
+  "dmt": {
+   "aliases": [
+    "n,n-dmt",
+    "dimethyltryptamine"
+   ],
+   "categories": [
+    "psychedelic",
+    "common"
+   ],
+   "dose_note": " NOTE: These figures are for 100% effective vaporization methods. Typical methods of vaporization are not 100% effective. The likelihood of having a \"breakthrough\" experience increases with dosages. Caution is advised.",
+   "formatted_aftereffects": {
+    "_unit": "minutes",
+    "value": "15-60"
+   },
+   "formatted_dose": {
+    "Insufflated": {
+     "Common": "25-50mg",
+     "Light": "10-25mg",
+     "Strong": "50-125mg+"
+    },
+    "Intravenous": {
+     "Common": "15-25mg",
+     "Light": "10-15mg",
+     "Strong": "25-40mg"
+    },
+    "Vapourized": {
+     "Common": "15-25mg",
+     "Heavy": "35mg+",
+     "Light": "10-15mg",
+     "Strong": "25-35mg",
+     "Threshold": "5-10mg"
+    }
+   },
+   "formatted_duration": {
+    "_unit": "minutes",
+    "Insufflated": "45-60",
+    "Oral_MAOI": "180-420",
+    "Smoked": "3-10",
+    "Vapourized": "3-10"
+   },
+   "formatted_effects": [
+    "immersive experience",
+    "open eye visuals",
+    "radical perspective shifting",
+    "profound life-changing spiritual experiences",
+    "powerful rushing of sensation",
+    "change in perception of time",
+    "auditory hallucinations",
+    "color shifting",
+    "hard on lungs when smoking",
+    "stomach discomfort",
+    "difficulty integrating experiences",
+    "overwhelming fear"
+   ],
+   "formatted_onset": {
+    "_unit": "minutes",
+    "Insufflated": "3-5",
+    "Oral": "20-45",
+    "Vapourized": "0-2"
+   },
+   "name": "dmt",
+   "pretty_name": "DMT",
+   "properties": {}
+  },
+  "2c-b": {
+   "aliases": [
+    "bees",
+    "nexus",
+    "2cb",
+    "2cb",
+    "2-cb"
+   ],
+   "categories": [
+    "psychedelic",
+    "empathogen",
+    "common"
+   ],
+   "formatted_aftereffects": {
+    "_unit": "hours",
+    "value": "2-4"
+   },
+   "formatted_dose": {
+    "Insufflated": {
+     "Common": "10-20mg",
+     "Heavy": "30mg+",
+     "Light": "5-10mg",
+     "Strong": "20-30mg"
+    },
+    "Oral": {
+     "Common": "15-30mg",
+     "Heavy": "50mg+",
+     "Light": "5-15mg",
+     "Strong": "30-50mg"
+    },
+    "Rectal": {
+     "Common": "10-20mg",
+     "Heavy": "30mg+",
+     "Light": "5-10mg",
+     "Strong": "20-30mg"
+    }
+   },
+   "formatted_duration": {
+    "_unit": "hours",
+    "Insufflated": "2-4",
+    "Oral": "4-8",
+    "Rectal": "3-5"
+   },
+   "formatted_effects": [
+    "euphoria",
+    "giggling",
+    "empathy",
+    "insight",
+    "brightened color",
+    "closed/open eye visuals",
+    "enhanced tactile sensation",
+    "mental/physical stimulation",
+    "decreased appetite",
+    "pupil dilation",
+    "restlessness",
+    "change in perception of time",
+    "ego softening",
+    "nausea",
+    "sweating/chills",
+    "muscle tension",
+    "confusion",
+    "insomnia"
+   ],
+   "formatted_onset": {
+    "_unit": "minutes",
+    "Insufflated": "1-10",
+    "Oral": "20-75",
+    "Rectal": "5-20"
+   },
+   "name": "2c-b",
+   "pretty_name": "2C-B",
+   "properties": {}
+  },
+  "cannabis": {
+   "aliases": [
+    "weed",
+    "thc",
+    "marijuana",
+    "dagga",
+    "hash"
+   ],
+   "categories": [
+    "depressant",
+    "stimulant",
+    "psychedelic",
+    "habit-forming",
+    "common"
+   ],
+   "formatted_aftereffects": {
+    "_unit": "hours",
+    "Oral": "6-24",
+    "Smoked": "2-24"
+   },
+   "formatted_dose": {
+    "Smoked": {
+     "Common": "20-60mg",
+     "Light": "10-20mg",
+     "Strong": "60-100mg+"
+    }
+   },
+   "formatted_duration": {
+    "_unit": "hours",
+    "Oral": "4-10",
+    "Smoked": "1-4"
+   },
+   "formatted_effects": [
+    "Sedation",
+    "Appetite enhancement",
+    "Muscle relaxation",
+    "Muscle spasms",
+    "Nausea",
+    "Pain relief",
+    "Vasodilation",
+    "Creativity Enhancement",
+    "Anxiety suppression",
+    "Anxiety",
+    "Dream suppression",
+    "Emotion enhancement",
+    "Mindfulness",
+    "Paranoia",
+    "Sleepiness"
+   ],
+   "formatted_onset": {
+    "_unit": "minutes",
+    "Oral": "30-120",
+    "Smoked": "1-10"
+   },
+   "name": "cannabis",
+   "pretty_name": "Cannabis",
+   "properties": {}
+  },
+  "sertraline": {
+   "aliases": [
+    "zoloft",
+    "lustral"
+   ],
+   "categories": [
+    "ssri"
+   ],
+   "name": "sertraline",
+   "pretty_name": "Sertraline",
+   "properties": {}
+  }
+ },
+ "combos": {
+  "lsd": {
+   "mushrooms": {
+    "status": "Low Risk & Synergy"
+   },
+   "benzodiazepines": {
+    "status": "Low Risk & Decrease"
+   },
+   "alcohol": {
+    "status": "Low Risk & Decrease"
+   },
+   "mdma": {
+    "status": "Low Risk & Synergy"
+   },
+   "opioids": {
+    "status": "Low Risk & No Synergy"
+   },
+   "caffeine": {
+    "status": "Low Risk & No Synergy"
+   },
+   "dmt": {
+    "status": "Low Risk & Synergy"
+   },
+   "2c-x": {
+    "status": "Low Risk & Synergy"
+   },
+   "cannabis": {
+    "note": "Cannabis has an unexpectedly strong and somewhat unpredictable synergy with psychedelics.",
+    "status": "Caution"
+   },
+   "ssris": {
+    "status": "Low Risk & Decrease"
+   }
+  },
+  "mushrooms": {
+   "lsd": {
+    "status": "Low Risk & Synergy"
+   },
+   "benzodiazepines": {
+    "status": "Low Risk & Decrease"
+   },
+   "alcohol": {
+    "status": "Low Risk & Decrease"
+   },
+   "mdma": {
+    "status": "Low Risk & Synergy"
+   },
+   "opioids": {
+    "status": "Low Risk & No Synergy"
+   },
+   "caffeine": {
+    "status": "Low Risk & No Synergy"
+   },
+   "dmt": {
+    "status": "Low Risk & Synergy"
+   },
+   "2c-x": {
+    "status": "Low Risk & Synergy"
+   },
+   "cannabis": {
+    "note": "Cannabis has an unexpectedly strong and somewhat unpredictable synergy with psychedelics.",
+    "status": "Caution"
+   },
+   "ssris": {
+    "status": "Low Risk & Decrease"
+   }
+  },
+  "benzodiazepines": {
+   "lsd": {
+    "status": "Low Risk & Decrease"
+   },
+   "mushrooms": {
+    "status": "Low Risk & Decrease"
+   },
+   "alcohol": {
+    "note": "Ethanol ingestion may potentiate the CNS effects of many benzodiazepines. The two substances potentiate each other strongly and unpredictably, very rapidly leading to unconsciousness. While unconscious, vomit aspiration is a risk if not placed in the recovery position. Blacking out and memory loss is almost certain.",
+    "status": "Dangerous"
+   },
+   "mdma": {
+    "status": "Low Risk & Decrease"
+   },
+   "opioids": {
+    "note": "Central nervous system and/or respiratory-depressant effects may be additively or synergistically present. The two substances potentiate each other strongly and unpredictably, very rapidly leading to unconsciousness. While unconscious, vomit aspiration is a risk if not placed in the recovery position Blackouts/memory loss likely",
+    "status": "Dangerous"
+   },
+   "caffeine": {
+    "status": "Low Risk & Decrease"
+   },
+   "dmt": {
+    "status": "Low Risk & Decrease"
+   },
+   "2c-x": {
+    "status": "Low Risk & Decrease"
+   },
+   "cannabis": {
+    "status": "Low Risk & Decrease"
+   },
+   "ssris": {
+    "status": "Low Risk & No Synergy"
+   }
+  },
+  "alcohol": {
+   "lsd": {
+    "status": "Low Risk & Decrease"
+   },
+   "mushrooms": {
+    "status": "Low Risk & Decrease"
+   },
+   "benzodiazepines": {
+    "note": "Ethanol ingestion may potentiate the CNS effects of many benzodiazepines. The two substances potentiate each other strongly and unpredictably, very rapidly leading to unconsciousness. While unconscious, vomit aspiration is a risk if not placed in the recovery position. Blacking out and memory loss is almost certain.",
+    "status": "Dangerous"
+   },
+   "mdma": {
+    "note": "The combination of MDMA and alcohol may increase strain on the cardiovascular system and lead to increased alcohol consumption. MDMA may also impair one's ability to recognize their level of drunkenness, leading to increased alcohol consumption and poor decision-making. Alcohol may also increase the risk of dehydration and hyperthermia (increased body temperature) when combined with MDMA.",
+    "sources": [
+     {
+      "author": "Hamida, S. B., Plute, E., Cosquer, B., Kelche, C., Jones, B. C., & Cassel, J.-C. ",
+      "title": "Interactions between ethanol and cocaine, amphetamine, or MDMA in the rat: thermoregulatory and locomotor effects. (2008)",
+      "url": "https://doi.org/10.1007/s00213-007-1007-5"
+     },
+     {
+      "author": "Ramaekers, J. G., & Kuypers, K. P. C.",
+      "title": "Acute Effects of 3,4-Methylenedioxymethamphetamine (MDMA) on Behavioral Measures of Impulsivity: Alone and in Combination with Alcohol. (2006)",
+      "url": "https://doi.org/10.1038/sj.npp.1300894"
+     },
+     {
+      "author": "Hernández-López, C., Farré, M., Roset, P. N., Menoyo, E., Pizarro, N., Ortuño, J., Torrens, M., Camı́, J., & Torre, R. de la.",
+      "title": "3,4-Methylenedioxymethamphetamine (Ecstasy) and Alcohol Interactions in Humans: Psychomotor Performance, Subjective Effects, and Pharmacokinetics. (2002)",
+      "url": "https://doi.org/10.1124/jpet.300.1.236"
+     },
+     {
+      "author": "van Amsterdam, J., Brunt, T. M., Pierce, M., & van den Brink, W.",
+      "title": "Hard Boiled: Alcohol Use as a Risk Factor for MDMA-Induced Hyperthermia: a Systematic Review. (2021)",
+      "url": "https://doi.org/10.1007/s12640-021-00416-z"
+     }
+    ],
+    "status": "Caution"
+   },
+   "opioids": {
+    "note": "Both substances potentiate the ataxia and sedation caused by the other and can lead to unexpected loss of consciousness at high doses. Place the affected individual in the recovery position to prevent vomit aspiration from excess. Memory blackouts are likely",
+    "status": "Dangerous"
+   },
+   "caffeine": {
+    "status": "Low Risk & No Synergy"
+   },
+   "dmt": {
+    "status": "Low Risk & Decrease"
+   },
+   "2c-x": {
+    "status": "Low Risk & Decrease"
+   },
+   "cannabis": {
+    "note": "In excess, this combination can cause nausea.",
+    "status": "Low Risk & Synergy"
+   },
+   "ssris": {
+    "note": "Alcohol may potentiate some of the pharmacologic effects of CNS-active agents. Use in combination may result in additive central nervous system depression and/or impairment of judgment, thinking, and  psychomotor skills.",
+    "status": "Caution"
+   }
+  },
+  "mdma": {
+   "lsd": {
+    "status": "Low Risk & Synergy"
+   },
+   "mushrooms": {
+    "status": "Low Risk & Synergy"
+   },
+   "benzodiazepines": {
+    "status": "Low Risk & Decrease"
+   },
+   "alcohol": {
+    "note": "The combination of MDMA and alcohol may increase strain on the cardiovascular system and lead to increased alcohol consumption. MDMA may also impair one's ability to recognize their level of drunkenness, leading to increased alcohol consumption and poor decision-making. Alcohol may also increase the risk of dehydration and hyperthermia (increased body temperature) when combined with MDMA.",
+    "sources": [
+     {
+      "author": "Hamida, S. B., Plute, E., Cosquer, B., Kelche, C., Jones, B. C., & Cassel, J.-C. ",
+      "title": "Interactions between ethanol and cocaine, amphetamine, or MDMA in the rat: thermoregulatory and locomotor effects. (2008)",
+      "url": "https://doi.org/10.1007/s00213-007-1007-5"
+     },
+     {
+      "author": "Ramaekers, J. G., & Kuypers, K. P. C.",
+      "title": "Acute Effects of 3,4-Methylenedioxymethamphetamine (MDMA) on Behavioral Measures of Impulsivity: Alone and in Combination with Alcohol. (2006)",
+      "url": "https://doi.org/10.1038/sj.npp.1300894"
+     },
+     {
+      "author": "Hernández-López, C., Farré, M., Roset, P. N., Menoyo, E., Pizarro, N., Ortuño, J., Torrens, M., Camı́, J., & Torre, R. de la.",
+      "title": "3,4-Methylenedioxymethamphetamine (Ecstasy) and Alcohol Interactions in Humans: Psychomotor Performance, Subjective Effects, and Pharmacokinetics. (2002)",
+      "url": "https://doi.org/10.1124/jpet.300.1.236"
+     },
+     {
+      "author": "van Amsterdam, J., Brunt, T. M., Pierce, M., & van den Brink, W.",
+      "title": "Hard Boiled: Alcohol Use as a Risk Factor for MDMA-Induced Hyperthermia: a Systematic Review. (2021)",
+      "url": "https://doi.org/10.1007/s12640-021-00416-z"
+     }
+    ],
+    "status": "Caution"
+   },
+   "opioids": {
+    "status": "Low Risk & No Synergy"
+   },
+   "caffeine": {
+    "note": "Caffeine is not really necessary with MDMA and increases any neurotoxic effects from MDMA",
+    "status": "Caution"
+   },
+   "dmt": {
+    "status": "Low Risk & Synergy"
+   },
+   "2c-x": {
+    "status": "Low Risk & Synergy"
+   },
+   "cannabis": {
+    "note": "Large amounts of cannabis may cause strong and somewhat unpredictable experiences in combination with MDMA. Cannabis should be saved for towards the end of the experience if possible.",
+    "status": "Low Risk & Synergy"
+   },
+   "ssris": {
+    "sources": [
+     {
+      "author": "Feduccia, A. A., Jerome, L., Mithoefer, M. C., & Holland, J.",
+      "title": "Discontinuation of medications classified as reuptake inhibitors affects treatment response of MDMA-assisted psychotherapy.",
+      "url": "https://doi.org/10.1007/s00213-020-05710-w"
+     },
+     {
+      "author": "Sarparast, A., Thomas, K., Malcolm, B., & Stauffer, C. S.",
+      "title": "Drug-drug interactions between psychiatric medications and MDMA or psilocybin: a systematic review.",
+      "url": "https://doi.org/10.1007/s00213-022-06083-y"
+     },
+     {
+      "author": "Malcolm, B., & Thomas, K. ",
+      "title": "Serotonin toxicity of serotonergic psychedelics.",
+      "url": "https://doi.org/10.1007/s00213-021-05876-x"
+     }
+    ],
+    "status": "Low Risk & Decrease"
+   }
+  },
+  "opioids": {
+   "lsd": {
+    "status": "Low Risk & No Synergy"
+   },
+   "mushrooms": {
+    "status": "Low Risk & No Synergy"
+   },
+   "benzodiazepines": {
+    "note": "Central nervous system and/or respiratory-depressant effects may be additively or synergistically present. The two substances potentiate each other strongly and unpredictably, very rapidly leading to unconsciousness. While unconscious, vomit aspiration is a risk if not placed in the recovery position Blackouts/memory loss likely",
+    "status": "Dangerous"
+   },
+   "alcohol": {
+    "note": "Both substances potentiate the ataxia and sedation caused by the other and can lead to unexpected loss of consciousness at high doses. Place the affected individual in the recovery position to prevent vomit aspiration from excess. Memory blackouts are likely",
+    "status": "Dangerous"
+   },
+   "mdma": {
+    "status": "Low Risk & No Synergy"
+   },
+   "caffeine": {
+    "status": "Low Risk & No Synergy"
+   },
+   "dmt": {
+    "status": "Low Risk & No Synergy"
+   },
+   "2c-x": {
+    "status": "Low Risk & No Synergy"
+   },
+   "cannabis": {
+    "status": "Low Risk & Synergy"
+   },
+   "ssris": {
+    "note": "There have been some case reports of serotonin syndrome in individuals who were given a combination of opioids and SSRIs. Other research has indicated a small increase in overdose risk for people who are prescribed CYP2D6-inhibiting SSRIs (e.g. fluoxetine and paroxetine) with oxycodone. Overall, risk is low with this combination but, as always, be mindful of your consumption.",
+    "status": "Low Risk & No Synergy"
+   }
+  },
+  "caffeine": {
+   "lsd": {
+    "status": "Low Risk & No Synergy"
+   },
+   "mushrooms": {
+    "status": "Low Risk & No Synergy"
+   },
+   "benzodiazepines": {
+    "status": "Low Risk & Decrease"
+   },
+   "alcohol": {
+    "status": "Low Risk & No Synergy"
+   },
+   "mdma": {
+    "note": "Caffeine is not really necessary with MDMA and increases any neurotoxic effects from MDMA",
+    "status": "Caution"
+   },
+   "opioids": {
+    "status": "Low Risk & No Synergy"
+   },
+   "dmt": {
+    "status": "Low Risk & No Synergy"
+   },
+   "2c-x": {
+    "note": "High doses of caffeine may cause anxiety which is less manageable when tripping, and since both are stimulating the combination may cause some physical discomfort.",
+    "status": "Low Risk & No Synergy"
+   },
+   "cannabis": {
+    "status": "Low Risk & No Synergy"
+   },
+   "ssris": {
+    "status": "Low Risk & No Synergy"
+   }
+  },
+  "dmt": {
+   "lsd": {
+    "status": "Low Risk & Synergy"
+   },
+   "mushrooms": {
+    "status": "Low Risk & Synergy"
+   },
+   "benzodiazepines": {
+    "status": "Low Risk & Decrease"
+   },
+   "alcohol": {
+    "status": "Low Risk & Decrease"
+   },
+   "mdma": {
+    "status": "Low Risk & Synergy"
+   },
+   "opioids": {
+    "status": "Low Risk & No Synergy"
+   },
+   "caffeine": {
+    "status": "Low Risk & No Synergy"
+   },
+   "2c-x": {
+    "status": "Low Risk & Synergy"
+   },
+   "cannabis": {
+    "note": "Cannabis has an unexpectedly strong and somewhat unpredictable synergy with psychedelics.",
+    "status": "Caution"
+   },
+   "ssris": {
+    "status": "Low Risk & Decrease"
+   }
+  },
+  "2c-x": {
+   "lsd": {
+    "status": "Low Risk & Synergy"
+   },
+   "mushrooms": {
+    "status": "Low Risk & Synergy"
+   },
+   "benzodiazepines": {
+    "status": "Low Risk & Decrease"
+   },
+   "alcohol": {
+    "status": "Low Risk & Decrease"
+   },
+   "mdma": {
+    "status": "Low Risk & Synergy"
+   },
+   "opioids": {
+    "status": "Low Risk & No Synergy"
+   },
+   "caffeine": {
+    "note": "High doses of caffeine may cause anxiety which is less manageable when tripping, and since both are stimulating the combination may cause some physical discomfort.",
+    "status": "Low Risk & No Synergy"
+   },
+   "dmt": {
+    "status": "Low Risk & Synergy"
+   },
+   "cannabis": {
+    "note": "Cannabis has an unexpectedly strong and somewhat unpredictable synergy with psychedelics.",
+    "status": "Caution"
+   },
+   "ssris": {
+    "status": "Low Risk & Decrease"
+   }
+  },
+  "cannabis": {
+   "lsd": {
+    "note": "Cannabis has an unexpectedly strong and somewhat unpredictable synergy with psychedelics.",
+    "status": "Caution"
+   },
+   "mushrooms": {
+    "note": "Cannabis has an unexpectedly strong and somewhat unpredictable synergy with psychedelics.",
+    "status": "Caution"
+   },
+   "benzodiazepines": {
+    "status": "Low Risk & Decrease"
+   },
+   "alcohol": {
+    "note": "In excess, this combination can cause nausea.",
+    "status": "Low Risk & Synergy"
+   },
+   "mdma": {
+    "note": "Large amounts of cannabis may cause strong and somewhat unpredictable experiences in combination with MDMA. Cannabis should be saved for towards the end of the experience if possible.",
+    "status": "Low Risk & Synergy"
+   },
+   "opioids": {
+    "status": "Low Risk & Synergy"
+   },
+   "caffeine": {
+    "status": "Low Risk & No Synergy"
+   },
+   "dmt": {
+    "note": "Cannabis has an unexpectedly strong and somewhat unpredictable synergy with psychedelics.",
+    "status": "Caution"
+   },
+   "2c-x": {
+    "note": "Cannabis has an unexpectedly strong and somewhat unpredictable synergy with psychedelics.",
+    "status": "Caution"
+   },
+   "ssris": {
+    "status": "Low Risk & No Synergy"
+   }
+  },
+  "ssris": {
+   "lsd": {
+    "status": "Low Risk & Decrease"
+   },
+   "mushrooms": {
+    "status": "Low Risk & Decrease"
+   },
+   "benzodiazepines": {
+    "status": "Low Risk & No Synergy"
+   },
+   "alcohol": {
+    "note": "Alcohol may potentiate some of the pharmacologic effects of CNS-active agents. Use in combination may result in additive central nervous system depression and/or impairment of judgment, thinking, and  psychomotor skills.",
+    "status": "Caution"
+   },
+   "mdma": {
+    "sources": [
+     {
+      "author": "Feduccia, A. A., Jerome, L., Mithoefer, M. C., & Holland, J.",
+      "title": "Discontinuation of medications classified as reuptake inhibitors affects treatment response of MDMA-assisted psychotherapy.",
+      "url": "https://doi.org/10.1007/s00213-020-05710-w"
+     },
+     {
+      "author": "Sarparast, A., Thomas, K., Malcolm, B., & Stauffer, C. S.",
+      "title": "Drug-drug interactions between psychiatric medications and MDMA or psilocybin: a systematic review.",
+      "url": "https://doi.org/10.1007/s00213-022-06083-y"
+     },
+     {
+      "author": "Malcolm, B., & Thomas, K. ",
+      "title": "Serotonin toxicity of serotonergic psychedelics.",
+      "url": "https://doi.org/10.1007/s00213-021-05876-x"
+     }
+    ],
+    "status": "Low Risk & Decrease"
+   },
+   "opioids": {
+    "note": "There have been some case reports of serotonin syndrome in individuals who were given a combination of opioids and SSRIs. Other research has indicated a small increase in overdose risk for people who are prescribed CYP2D6-inhibiting SSRIs (e.g. fluoxetine and paroxetine) with oxycodone. Overall, risk is low with this combination but, as always, be mindful of your consumption.",
+    "status": "Low Risk & No Synergy"
+   },
+   "caffeine": {
+    "status": "Low Risk & No Synergy"
+   },
+   "dmt": {
+    "status": "Low Risk & Decrease"
+   },
+   "2c-x": {
+    "status": "Low Risk & Decrease"
+   },
+   "cannabis": {
+    "status": "Low Risk & No Synergy"
+   }
+  }
+ }
+}
